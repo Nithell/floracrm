@@ -17,6 +17,7 @@ export default defineConfig({
     workbox: {
       cleanupOutdatedCaches: true,
       navigateFallback: null,
+      globIgnores: ['**/index.html'],
       runtimeCaching: [{
         urlPattern: ({ request }) => request.mode === 'navigate',
         handler: 'NetworkOnly',

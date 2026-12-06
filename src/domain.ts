@@ -74,6 +74,7 @@ export function formatDay(date: string, options: Intl.DateTimeFormatOptions) {
 }
 
 export const normalizePhone = (value: string) => {
+  if (!/^\+?[\d\s().-]*$/.test(value.trim())) return ''
   let digits = value.replace(/\D/g, '')
   if (digits.length === 11 && digits.startsWith('8') && !value.trim().startsWith('+')) digits = `7${digits.slice(1)}`
   return digits ? `+${digits}` : ''

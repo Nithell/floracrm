@@ -1,6 +1,6 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ArrowLeft, Save } from 'lucide-react'
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useBlocker, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { channels, dateKey, dateObject, fulfillment, localInstant, money, normalizePhone, parseMoney, timeKey, validateOrder, type Command, type Order, type OrderInput, type Workspace } from './domain'
 import { conflict, inputOf, problem } from './repository'
 import { AlertLine, ErrorNote, FormField, PageHeader, Section } from './ui'
@@ -31,6 +31,19 @@ export function OrderForm({ workspace, order, save, reload }: { workspace: Works
   const [saving, setSaving] = useState(false)
   const [dirty, setDirty] = useState(false)
   const [acceptedVersion, setAcceptedVersion] = useState(order?.version)
+  const mayLeave = useRef(false)
+  const blocker = useBlocker(({ currentLocation, nextLocation }) => dirty && !mayLeave.current && currentLocation.pathname !== nextLocation.pathname)
+  useEffect(() => {
+    if (blocker.state !== 'blocked') return
+    if (window.confirm('Выйти без сохранения изменений?')) blocker.proceed()
+    else blocker.reset()
+  }, [blocker])
+  useEffect(() => {
+    if (!dirty) return
+    const beforeUnload = (event: BeforeUnloadEvent) => { if (!mayLeave.current) { event.preventDefault(); event.returnValue = '' } }
+    window.addEventListener('beforeunload', beforeUnload)
+    return () => window.removeEventListener('beforeunload', beforeUnload)
+  }, [dirty])
   const back = order ? `/orders/${order.id}` : (location.state?.back as string | undefined) ?? '/orders'
   const backState = order ? { back: location.state?.back } : undefined
   const delivery = input.fulfillment_type === 'delivery'
@@ -56,6 +69,7 @@ export function OrderForm({ workspace, order, save, reload }: { workspace: Works
     }
     const invalid = validateOrder(data)
     if (sameContact) { delete invalid.recipient_name; delete invalid.recipient_phone }
+    else if (input.recipient_phone.trim() && !data.recipient_phone) invalid.recipient_phone = 'Укажите телефон с кодом страны'
     setErrors(invalid)
     if (Object.keys(invalid).length) {
       form.querySelector<HTMLElement>(`[name="${Object.keys(invalid)[0]}"]`)?.focus()
@@ -64,13 +78,14 @@ export function OrderForm({ workspace, order, save, reload }: { workspace: Works
     setSaving(true); setFailure('')
     try {
       const id = await save({ kind: order ? 'edit' : 'create', input: data }, order && { ...order, version: acceptedVersion ?? order.version })
+      mayLeave.current = true
       navigate(`/orders/${id}`, { replace: true, state: { back: order ? location.state?.back : back } })
     } catch (error) { setFailure(problem(error)) }
     finally { setSaving(false) }
   }
 
   return <>
-    <Link className="back-link" to={back} state={backState} onClick={e => { if (dirty && !window.confirm('Выйти без сохранения изменений?')) e.preventDefault() }}><ArrowLeft size={18} />Назад</Link>
+    <Link className="back-link" to={back} state={backState}><ArrowLeft size={18} />Назад</Link>
     <PageHeader title={order ? `Изменить заказ № ${order.number}` : 'Новый заказ'} description={`Время указано для магазина · ${workspace.timezone}`} />
     <form className="form-layout" noValidate onChange={() => setDirty(true)} onSubmit={submit}>
       <Section title="Заказ"><div className="fields">
@@ -90,7 +105,7 @@ export function OrderForm({ workspace, order, save, reload }: { workspace: Works
       {failure && <ErrorNote>{failure}</ErrorNote>}
       {failure === conflict && <div className="notice notice-warn"><span>Загрузите карточку и сверьте свои правки перед повтором.</span><button type="button" className="button secondary" onClick={reload}>Обновить карточку</button></div>}
       {order && order.version !== acceptedVersion && <label className="checkbox-row"><input type="checkbox" onChange={e => setAcceptedVersion(e.target.checked ? order.version : undefined)} />Я сверил правки с актуальной версией заказа</label>}
-      <div className="form-actions"><Link className="button secondary" to={back} state={backState} onClick={e => { if (dirty && !window.confirm('Отменить несохранённые изменения?')) e.preventDefault() }}>Отмена</Link><button className="button primary" disabled={saving || Boolean(order && acceptedVersion !== order.version)}><Save size={18} />{saving ? 'Сохраняем…' : 'Сохранить заказ'}</button></div>
+      <div className="form-actions"><Link className="button secondary" to={back} state={backState}>Отмена</Link><button className="button primary" disabled={saving || Boolean(order && acceptedVersion !== order.version)}><Save size={18} />{saving ? 'Сохраняем…' : 'Сохранить заказ'}</button></div>
     </form>
   </>
 }
