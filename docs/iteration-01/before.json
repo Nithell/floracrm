@@ -1,0 +1,107 @@
+{
+  "now": "2026-12-06T13:30:00Z",
+  "measurements": [
+    {
+      "screen": "today",
+      "width": 360,
+      "height": 800,
+      "panelHeight": 188,
+      "panelWidth": 340,
+      "panelArea": 63920,
+      "fullyVisible": 2,
+      "partlyVisible": 3,
+      "horizontalOverflow": false,
+      "firstOrders": [
+        "№ 101",
+        "№ 102",
+        "№ 103",
+        "№ 104"
+      ]
+    },
+    {
+      "screen": "orders",
+      "width": 360,
+      "height": 800,
+      "panelHeight": 70,
+      "panelWidth": 340,
+      "panelArea": 23800,
+      "fullyVisible": 3,
+      "partlyVisible": 3,
+      "horizontalOverflow": false,
+      "firstOrders": [
+        "№ 107",
+        "№ 101",
+        "№ 102",
+        "№ 103"
+      ]
+    },
+    {
+      "screen": "today",
+      "width": 390,
+      "height": 844,
+      "panelHeight": 188,
+      "panelWidth": 362,
+      "panelArea": 68056,
+      "fullyVisible": 2,
+      "partlyVisible": 3,
+      "horizontalOverflow": false,
+      "firstOrders": [
+        "№ 101",
+        "№ 102",
+        "№ 103",
+        "№ 104"
+      ]
+    },
+    {
+      "screen": "orders",
+      "width": 390,
+      "height": 844,
+      "panelHeight": 70,
+      "panelWidth": 362,
+      "panelArea": 25340,
+      "fullyVisible": 3,
+      "partlyVisible": 4,
+      "horizontalOverflow": false,
+      "firstOrders": [
+        "№ 107",
+        "№ 101",
+        "№ 102",
+        "№ 103"
+      ]
+    },
+    {
+      "screen": "today",
+      "width": 430,
+      "height": 932,
+      "panelHeight": 188,
+      "panelWidth": 402,
+      "panelArea": 75576,
+      "fullyVisible": 3,
+      "partlyVisible": 4,
+      "horizontalOverflow": false,
+      "firstOrders": [
+        "№ 101",
+        "№ 102",
+        "№ 103",
+        "№ 104"
+      ]
+    },
+    {
+      "screen": "orders",
+      "width": 430,
+      "height": 932,
+      "panelHeight": 70,
+      "panelWidth": 402,
+      "panelArea": 28140,
+      "fullyVisible": 3,
+      "partlyVisible": 4,
+      "horizontalOverflow": false,
+      "firstOrders": [
+        "№ 107",
+        "№ 101",
+        "№ 102",
+        "№ 103"
+      ]
+    }
+  ]
+}

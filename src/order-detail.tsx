@@ -1,27 +1,12 @@
-import { useEffect, useState } from 'react'
-import { ArrowLeft, ArrowRight, Camera, Check, Circle, Clock3, Image, MapPin, Pencil, Phone, Upload } from 'lucide-react'
+import { useState } from 'react'
+import { ArrowLeft, ArrowRight, Camera, Check, Circle, Clock3, MapPin, Pencil, Phone, Upload } from 'lucide-react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { actions, balance, channels, dateKey, formatDay, fulfillment, money, nextStatus, paid, parseMoney, taskDone, taskLabels, tasks, terminal, timeKey, warnings, type Command, type ManualTask, type Order, type Workspace } from './domain'
 import { conflict, newId, photoError, problem, type Repository } from './repository'
 import { AlertLine, Empty, ErrorNote, FormField, PageHeader, PaymentPill, Section, StatusPill } from './ui'
 import type { SaveOrder } from './order-form'
 
-export function Photo({ objectKey, repository }: { objectKey: string; repository: Repository }) {
-  const [photo, setPhoto] = useState<{ key: string; url: string }>()
-  const [failed, setFailed] = useState('')
-  useEffect(() => {
-    let active = true
-    let objectUrl: string | undefined
-    repository.photo(objectKey).then(blob => {
-      if (!active) return
-      objectUrl = URL.createObjectURL(blob)
-      setPhoto({ key: objectKey, url: objectUrl })
-    }).catch(() => { if (active) setFailed(objectKey) })
-    return () => { active = false; if (objectUrl) URL.revokeObjectURL(objectUrl) }
-  }, [objectKey, repository])
-  if (photo?.key === objectKey) return <img className="bouquet-photo" src={photo.url} alt="Фотография букета из заказа" />
-  return <div className="photo-placeholder"><Image size={24} />{failed === objectKey ? 'Фотография недоступна' : 'Загружаем фотографию…'}</div>
-}
+import { OrderPhoto } from './order-photo'
 
 type DetailProps = { orders: Order[]; workspace: Workspace; now: Date; repository: Repository; save: SaveOrder; reload: () => void }
 export function OrderDetail({ orders, ...props }: DetailProps) {
@@ -83,7 +68,7 @@ function Detail({ order, workspace, now, repository, save, reload }: Omit<Detail
       <div className="workflow">{next && <button className="button primary" disabled={saving} onClick={advance}>{actions[next]}<ArrowRight size={17} /></button>}{order.status === 'ready' && <button className="button secondary" disabled={saving} onClick={() => void run({ kind: 'status', status: 'assembling' })}>Вернуть в сборку</button>}</div></Section>
       <Section title="Оплата"><dl className="money-details"><div><dt>Стоимость</dt><dd>{money(order.total_minor)}</dd></div><div><dt>Предоплата</dt><dd>{money(order.prepayment_minor)}</dd></div><div><dt>Доплаты</dt><dd>{money(order.additional_paid_minor)}</dd></div><div><dt>Получено</dt><dd>{money(paid(order))}</dd></div><div className="money-balance"><dt>Остаток к оплате</dt><dd>{money(balance(order))}</dd></div></dl>{order.status !== 'cancelled' && (order.status !== 'completed' || balance(order) > 0) && <button className="button secondary" disabled={saving} onClick={startPayment}>Учесть оплату</button>}</Section>
       <Section title="Контакты"><dl className="contact-list">{contact('Заказчик', order.customer_name, order.customer_phone)}{contact('Получатель', order.recipient_name, order.recipient_phone)}</dl></Section>
-      <Section title="Фото букета">{order.photo_key ? <Photo objectKey={order.photo_key} repository={repository} /> : <div className="photo-placeholder"><Camera size={24} />Фото ещё нет</div>}
+      <Section title="Фото букета">{order.photo_key ? <OrderPhoto objectKey={order.photo_key} repository={repository} /> : <div className="photo-placeholder"><Camera size={24} />Фото ещё нет</div>}
         {canUpload && <div className="upload-controls"><label className="button secondary upload-pick"><Upload size={17} />{order.photo_key ? 'Выбрать новое фото' : 'Выбрать фото'}<input type="file" aria-label="Выбрать фотографию" accept="image/jpeg,image/png,image/webp" disabled={saving} onChange={event => {
           const file = event.target.files?.[0]
           if (!file) return

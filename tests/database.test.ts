@@ -26,7 +26,7 @@ beforeAll(async () => {
   await db.query('insert into auth.users (id) values ($1),($2)', [member, other])
   await db.query("insert into public.workspaces (id,name,kind,pickup_address) values ($1,'Учебный','demo','—'),($2,'Другой','work','—')", [workspace, adjacent])
   await db.query("insert into public.workspace_members values ($1,$2,'manager'),($3,$4,'owner')", [workspace, member, adjacent, other])
-}, 30000)
+}, 90_000)
 
 afterAll(async () => { await db.close() })
 

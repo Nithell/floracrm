@@ -4,7 +4,7 @@ import { createBrowserRouter, Navigate, NavLink, Route, RouterProvider, Routes, 
 import { BarChart3, CalendarDays, ClipboardList, Flower2, LogOut, RefreshCw, Settings as SettingsIcon, ShieldCheck, Smartphone, Store, WifiOff } from 'lucide-react'
 import type { Session } from '@supabase/supabase-js'
 import { Analytics } from './analytics'
-import { Calendar, Orders } from './calendar'
+import { Today, Orders } from './calendar'
 import type { Command, Order, Workspace } from './domain'
 import { OrderDetail } from './order-detail'
 import { OrderForm } from './order-form'
@@ -13,7 +13,7 @@ import { Brand, Empty, ErrorNote, FormField, Loading, PageHeader, Section, Toast
 import './styles.css'
 
 const navigation = [
-  { to: '/', label: 'Календарь', Icon: CalendarDays }, { to: '/orders', label: 'Заказы', Icon: ClipboardList },
+  { to: '/', label: 'Сегодня', Icon: CalendarDays }, { to: '/orders', label: 'Заказы', Icon: ClipboardList },
   { to: '/analytics', label: 'Аналитика', Icon: BarChart3 }, { to: '/settings', label: 'Настройки', Icon: SettingsIcon },
 ]
 
@@ -131,7 +131,7 @@ function WorkspaceApp({ workspace, workspaces, repository, local = false, choose
     return entry.promise
   }
 
-  const view = { orders: snapshot?.orders ?? [], workspace, now }
+  const view = { orders: snapshot?.orders ?? [], workspace, now, repository }
   const settings = <Settings workspace={workspace} workspaces={workspaces} choose={choose} local={local} email={email} signOut={signOut} reload={reload} />
   const nav = navigation.map(({ to, label, Icon }) => <NavLink key={to} end={to === '/'} to={to} className={({ isActive }) => isActive ? 'nav-item active' : 'nav-item'}><Icon size={21} strokeWidth={1.8} /><span>{label}</span></NavLink>)
   return <div className="app-shell"><aside className="sidebar"><Brand /><nav aria-label="Разделы">{nav}</nav><div className="sidebar-footer"><div className="store-icon"><Store size={18} /></div><div><strong>{workspace.name}</strong><small>{workspace.kind === 'demo' ? 'Учебное пространство' : 'Рабочее пространство'}</small></div></div></aside>
@@ -139,7 +139,7 @@ function WorkspaceApp({ workspace, workspaces, repository, local = false, choose
       <main className="content" id="main-content">
         {!online && !local && <div className="notice notice-warn" role="status"><WifiOff size={18} /><span>Нет сети. Изменения можно сохранить после восстановления подключения.</span></div>}
         {failure && <div className="load-error"><ErrorNote>{failure}</ErrorNote><button className="button secondary" onClick={() => void reload()}><RefreshCw size={17} />Повторить загрузку</button></div>}
-        {snapshot ? <Routes><Route index element={<Calendar {...view} />} /><Route path="orders" element={<Orders {...view} search={search} setSearch={setSearch} />} /><Route path="orders/new" element={<OrderForm workspace={workspace} save={save} reload={reload} />} /><Route path="orders/:id" element={<OrderDetail {...view} save={save} repository={repository} reload={reload} />} /><Route path="orders/:id/edit" element={<EditOrder orders={snapshot.orders} workspace={workspace} save={save} reload={reload} />} /><Route path="analytics" element={<Analytics snapshot={snapshot} workspace={workspace} now={now} />} /><Route path="settings" element={settings} /><Route path="*" element={<Navigate to="/" replace />} /></Routes> : failure ? settings : <Loading />}
+        {snapshot ? <Routes><Route index element={<Today {...view} />} /><Route path="orders" element={<Orders {...view} search={search} setSearch={setSearch} />} /><Route path="orders/new" element={<OrderForm workspace={workspace} save={save} reload={reload} />} /><Route path="orders/:id" element={<OrderDetail {...view} save={save} reload={reload} />} /><Route path="orders/:id/edit" element={<EditOrder orders={snapshot.orders} workspace={workspace} save={save} reload={reload} />} /><Route path="analytics" element={<Analytics snapshot={snapshot} workspace={workspace} now={now} />} /><Route path="settings" element={settings} /><Route path="*" element={<Navigate to="/" replace />} /></Routes> : failure ? settings : <Loading />}
       </main>
     </div><nav className="mobile-nav" aria-label="Основная навигация">{nav}</nav>{message && <Toast message={message} />}
   </div>

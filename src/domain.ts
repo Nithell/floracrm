@@ -124,9 +124,12 @@ export function warnings(o: Order, now: Date) {
     alerts.push({ text: remaining < 0 ? 'Вызов курьера просрочен' : 'Нужно вызвать курьера', urgent: remaining < 0 })
   }
   if (remaining <= 1_800_000) {
-    const pending = preparation(o).filter(t => !taskDone(o, t)).map(t => taskLabels[t])
-    if (pending.length) alerts.push({ text: `Ожидает: ${pending.join(', ')}`, urgent: remaining < 0 })
-    if (!taskDone(o, 'handed') && o.status === 'ready') alerts.push({ text: 'Нужно передать заказ', urgent: now.getTime() > end })
+    const actions: Record<string, string> = { assembled: 'собрать букет', card: 'подписать открытку', uploaded: 'загрузить фото', sent: 'отправить фото клиенту' }
+    const pending = preparation(o).filter(t => !taskDone(o, t)).map(t => actions[t])
+    if (pending.length) alerts.push({ text: `${remaining < 0 ? 'Просрочено' : 'Нужно'}: ${pending.join(', ')}`, urgent: remaining < 0 })
+    if (!taskDone(o, 'handed') && o.status === 'ready') {
+      alerts.push({ text: now.getTime() > end ? 'Передача заказа просрочена' : 'Нужно передать заказ', urgent: now.getTime() > end })
+    }
   }
   return alerts
 }

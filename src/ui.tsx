@@ -1,7 +1,10 @@
 import type { ReactNode } from 'react'
-import { AlertCircle, CalendarDays, Check, ChevronDown, ChevronRight, Clock3, Flower2, Package, Truck, TriangleAlert } from 'lucide-react'
+import { AlertCircle, CalendarDays, Check, ChevronDown, Clock3, Flower2, Package, Truck, TriangleAlert } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { channels, fulfillment, money, paymentLabels, paymentStatus, statuses, timeKey, warnings, type Order, type Workspace } from './domain'
+import { channels, dateKey, formatDay, fulfillment, money, paymentLabels, paymentStatus, statuses, taskDone, tasks, timeKey, type Order, type Workspace } from './domain'
+import { OrderPhoto } from './order-photo'
+import type { ListedOrder } from './order-priority'
+import type { Repository } from './repository'
 
 export function Brand() { return <div className="brand"><div className="brand-icon"><Flower2 size={22} strokeWidth={1.8} /></div><div>Flora<span>CRM</span></div></div> }
 export function PageHeader({ title, description, children }: { title: string; description?: string; children?: ReactNode }) {
@@ -14,22 +17,28 @@ export function ErrorNote({ children }: { children: ReactNode }) { return <div c
 export function StatusPill({ order }: { order: Order }) { return <span className={`tag status-${order.status}`}>{statuses[order.status]}</span> }
 export function PaymentPill({ order }: { order: Order }) { const status = paymentStatus(order); return <span className={`tag payment-${status}`}>{paymentLabels[status]}</span> }
 
-export function OrderCard({ order, workspace, now, back }: { order: Order; workspace: Workspace; now: Date; back: string }) {
-  const alerts = warnings(order, now)
+export function OrderCard({ entry, workspace, repository, back, showDate = false }: { entry: ListedOrder; workspace: Workspace; repository: Repository; back: string; showDate?: boolean }) {
+  const { order, day, alerts, priority } = entry
   const Method = order.fulfillment_type === 'delivery' ? Truck : Package
-  const severe = alerts.some(a => a.urgent)
-  const top = alerts.find(a => a.urgent) ?? alerts[0]
-  return <Link className={`order-card ${severe ? 'order-urgent' : alerts.length ? 'order-warning' : ''}`} to={`/orders/${order.id}`} state={{ back }}>
-    <div className="order-time"><strong>{timeKey(order.scheduled_start_at, workspace.timezone)}</strong><span>{order.scheduled_end_at ? `до ${timeKey(order.scheduled_end_at, workspace.timezone)}` : 'Выдача'}</span></div>
+  const applicable = tasks(order)
+  const done = applicable.filter(task => taskDone(order, task)).length
+  const zone = workspace.timezone
+  const endDay = order.scheduled_end_at ? dateKey(order.scheduled_end_at, zone) : day
+  const formattedDate = (date: string) => formatDay(date, { day: 'numeric', month: 'short' })
+  return <Link className={`order-card order-${priority}`} to={`/orders/${order.id}`} state={{ back }}>
+    <OrderPhoto objectKey={order.photo_key} repository={repository} compact />
     <div className="order-main">
       <div className="order-meta"><span>№ {order.number}</span><span className="dot" /><span>{channels[order.channel]}</span></div>
       <div className="order-name">{order.bouquet_description}</div>
-      <div className="order-sub"><span>{order.customer_name}</span><span className="dot" /><span><Method size={14} />{fulfillment[order.fulfillment_type]}</span></div>
-      <div className="order-mobile-tags"><StatusPill order={order} /><PaymentPill order={order} /></div>
-      {top && <div className={`order-alert ${severe ? 'urgent' : ''}`}><TriangleAlert size={14} /><span>{top.text}{alerts.length > 1 ? ` · +${alerts.length - 1}` : ''}</span></div>}
+      <div className="order-client">{order.customer_name}</div>
     </div>
-    <div className="order-totals"><strong>{money(order.total_minor)}</strong><StatusPill order={order} /><PaymentPill order={order} /></div>
-    <ChevronRight className="order-arrow" size={19} />
+    <div className="order-totals"><strong>{money(order.total_minor)}</strong><PaymentPill order={order} /></div>
+    <div className="order-overview">
+      <span className="order-time"><Method size={14} aria-hidden="true" /><span>{fulfillment[order.fulfillment_type]} · <strong>{showDate && `${formattedDate(day)}, `}{timeKey(order.scheduled_start_at, zone)}{order.scheduled_end_at && `–${endDay !== day ? `${formattedDate(endDay)}, ` : ''}${timeKey(order.scheduled_end_at, zone)}`}</strong></span></span>
+      <StatusPill order={order} />
+      <span className="order-progress"><progress aria-label="Выполнено пунктов чек-листа" value={done} max={applicable.length} /><span>{done}/{applicable.length}</span></span>
+    </div>
+    {!!alerts.length && <ul className="order-alerts" aria-label="Предупреждения по заказу">{alerts.map(alert => <li key={alert.text} className={alert.urgent ? 'urgent' : undefined}><TriangleAlert size={13} aria-hidden="true" /><span>{alert.text}</span></li>)}</ul>}
   </Link>
 }
 

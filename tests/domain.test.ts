@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { aggregate, applyCommand, completion, dateKey, localInstant, parseMoney, taskDone, validateOrder, warnings, type Order, type OrderEvent } from '../src/domain'
+import { groupAgenda, groupOrderDates, listOrder, priorityGroups } from '../src/order-priority'
 
 const now = '2026-12-06T12:00:00.000Z'
 const delivery: Order = { id: 'test', workspace_id: 'workspace', number: 100, version: 1, status: 'new', channel: 'vk', bouquet_description: 'Учебный букет', fulfillment_type: 'delivery', scheduled_start_at: now,
@@ -55,5 +56,45 @@ describe('Правила заказа', () => {
     expect(result).toMatchObject({ created: 2, eligible: 1, completed: 1, total: 350000, paid: 150000, balance: 200000, average: 350000,
       distribution: { site: 1, max: 1, vk: 0, other: 0 }, timely: 1, deliveries: 1 })
     expect(aggregate([], []).average).toBeNull()
+  })
+})
+
+describe('Приоритеты заказов', () => {
+  const zone = 'Europe/Moscow'
+  const at = (time: string) => new Date(`2026-12-06T${time}Z`)
+
+  it('расставляет приоритеты по динамическим порогам и сохраняет все причины', () => {
+    expect(listOrder(delivery, at('10:59:59'), zone).priority).toBe('active')
+    expect(listOrder(delivery, at('11:00:00'), zone).priority).toBe('attention')
+    expect(listOrder(delivery, at('12:00:00'), zone).priority).toBe('attention')
+    const overdue = listOrder(delivery, at('12:00:01'), zone)
+    expect(overdue.priority).toBe('overdue')
+    expect(overdue.alerts.map(alert => alert.text)).toEqual([
+      'Вызов курьера просрочен',
+      'Просрочено: собрать букет, подписать открытку, загрузить фото, отправить фото клиенту',
+    ])
+    expect(listOrder(delivery, at('13:00:01'), zone).alerts).toHaveLength(3)
+  })
+
+  it('не помечает выполненные и отменённые заказы просроченными', () => {
+    expect(listOrder({ ...delivery, status: 'completed' }, at('15:00:00'), zone)).toMatchObject({ priority: 'completed', alerts: [] })
+    expect(listOrder({ ...delivery, status: 'cancelled' }, at('15:00:00'), zone)).toMatchObject({ priority: 'cancelled', alerts: [] })
+  })
+
+  it('сначала показывает срочные группы, сортирует по сроку и отдельно хранит просрочку прошлых дней', () => {
+    const day = '2026-12-06'
+    const hours = (day: string, hour: string) => `${day}T${hour}:00Z`
+    const item = (number: number, date: string, start: string, end: string, status: Order['status'] = 'new') => listOrder({
+      ...delivery, number, status, scheduled_start_at: hours(date, start), scheduled_end_at: hours(date, end),
+    }, at('12:00:00'), zone)
+    const entries = [item(101, day, '08:00', '11:45'), item(102, day, '09:00', '11:00'), item(103, day, '12:30', '13:00'), item(104, day, '14:00', '15:00'),
+      item(105, day, '08:30', '09:00', 'completed'), item(106, '2026-12-05', '08:00', '09:00'), item(107, '2026-12-05', '08:00', '09:00', 'cancelled')]
+    const agenda = groupAgenda(entries, day, day)
+    const numbers = (items: typeof entries) => items.map(entry => entry.order.number)
+    expect(numbers(priorityGroups.flatMap(group => agenda.groups[group]))).toEqual([102, 101, 103, 104, 105])
+    expect(numbers(agenda.previousOverdue)).toEqual([106])
+    expect(numbers(groupAgenda(entries, '2026-12-05', day).previousOverdue)).toEqual([])
+    expect(groupOrderDates(entries).map(([date, orders]) => [date, orders.length])).toEqual([['2026-12-05', 2], [day, 5]])
+    expect(numbers(groupOrderDates(entries)[1][1])).toEqual([102, 101, 103, 104, 105])
   })
 })
