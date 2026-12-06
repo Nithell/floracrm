@@ -1,0 +1,40 @@
+{
+  "catalog": {
+    "tables": 6,
+    "allRls": true,
+    "directWrites": false,
+    "bucketPublic": false
+  },
+  "replay": {
+    "sameReceipt": true,
+    "changedPayloadRejected": "22023"
+  },
+  "invalidWrite": {
+    "rejected": "23514",
+    "ordersAfter": 7,
+    "eventsAfter": 7
+  },
+  "staleVersion": "FL409",
+  "isolation": {
+    "foreignOrders": 0,
+    "foreignEvents": 0,
+    "guestVisible": 0,
+    "directEventsRejected": "42501"
+  },
+  "photo": {
+    "beforeAttachmentReadable": false,
+    "attachedReadable": true,
+    "foreignReadable": false
+  },
+  "duplicate": {
+    "conflictingRow": "23505",
+    "eventCount": 36
+  },
+  "dashboard": {
+    "periods": 5,
+    "barWidthsVerified": true,
+    "invalidRangeRejected": true,
+    "repeatedBatches": 2,
+    "repeatedEventsUnchanged": true
+  }
+}

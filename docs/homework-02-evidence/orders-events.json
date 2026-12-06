@@ -1,0 +1,411 @@
+{
+  "timezone": "Europe/Moscow",
+  "scope": "Изолированное учебное пространство. Границы дат создания заданы при подготовке контрольных записей.",
+  "orders": [
+    {
+      "order_id": "A",
+      "created_at": "2026-12-05T21:00:00+00:00",
+      "status": "completed",
+      "channel": "vk",
+      "total_minor": 350000,
+      "prepayment_minor": 150000,
+      "additional_paid_minor": 200000,
+      "scheduled_start_at": "2026-12-06T16:45:15.008+00:00",
+      "scheduled_end_at": "2026-12-06T17:45:15.008+00:00",
+      "fulfillment_type": "delivery",
+      "checklist": {
+        "handed": "2026-12-06T14:45:27.980667+00:00",
+        "courier": "2026-12-06T14:45:27.934356+00:00",
+        "assembled": "2026-12-06T14:45:27.783142+00:00"
+      },
+      "photo_required": false,
+      "has_photo": true
+    },
+    {
+      "order_id": "B",
+      "created_at": "2026-12-06T08:00:00+00:00",
+      "status": "completed",
+      "channel": "max",
+      "total_minor": 500000,
+      "prepayment_minor": 100000,
+      "additional_paid_minor": 150000,
+      "scheduled_start_at": "2026-12-06T12:45:15.008+00:00",
+      "scheduled_end_at": "2026-12-06T13:45:15.008+00:00",
+      "fulfillment_type": "delivery",
+      "checklist": {
+        "handed": "2026-12-06T14:45:28.586903+00:00",
+        "courier": "2026-12-06T14:45:28.543164+00:00",
+        "assembled": "2026-12-06T14:45:28.415604+00:00"
+      },
+      "photo_required": false,
+      "has_photo": false
+    },
+    {
+      "order_id": "C",
+      "created_at": "2026-12-06T09:00:00+00:00",
+      "status": "completed",
+      "channel": "site",
+      "total_minor": 300000,
+      "prepayment_minor": 0,
+      "additional_paid_minor": 300000,
+      "scheduled_start_at": "2026-12-06T17:45:15.008+00:00",
+      "scheduled_end_at": null,
+      "fulfillment_type": "pickup",
+      "checklist": {
+        "handed": "2026-12-06T14:45:30.100901+00:00",
+        "assembled": "2026-12-06T14:45:29.42427+00:00"
+      },
+      "photo_required": false,
+      "has_photo": false
+    },
+    {
+      "order_id": "D",
+      "created_at": "2026-12-06T10:00:00+00:00",
+      "status": "cancelled",
+      "channel": "other",
+      "total_minor": 400000,
+      "prepayment_minor": 100000,
+      "additional_paid_minor": 0,
+      "scheduled_start_at": "2026-12-06T18:45:15.008+00:00",
+      "scheduled_end_at": "2026-12-06T19:45:15.008+00:00",
+      "fulfillment_type": "delivery",
+      "checklist": {},
+      "photo_required": false,
+      "has_photo": false
+    },
+    {
+      "order_id": "E",
+      "created_at": "2026-12-06T20:59:59.999+00:00",
+      "status": "new",
+      "channel": "other",
+      "total_minor": 220000,
+      "prepayment_minor": 20000,
+      "additional_paid_minor": 0,
+      "scheduled_start_at": "2026-12-06T11:45:15.008+00:00",
+      "scheduled_end_at": "2026-12-06T12:45:15.008+00:00",
+      "fulfillment_type": "delivery",
+      "checklist": {},
+      "photo_required": false,
+      "has_photo": false
+    },
+    {
+      "order_id": "F",
+      "created_at": "2026-12-06T21:00:00+00:00",
+      "status": "new",
+      "channel": "site",
+      "total_minor": 990000,
+      "prepayment_minor": 0,
+      "additional_paid_minor": 0,
+      "scheduled_start_at": "2026-12-06T19:45:15.008+00:00",
+      "scheduled_end_at": "2026-12-06T20:45:15.008+00:00",
+      "fulfillment_type": "delivery",
+      "checklist": {},
+      "photo_required": false,
+      "has_photo": false
+    },
+    {
+      "order_id": "G",
+      "created_at": "2026-12-05T20:59:59.999+00:00",
+      "status": "new",
+      "channel": "other",
+      "total_minor": 777000,
+      "prepayment_minor": 0,
+      "additional_paid_minor": 0,
+      "scheduled_start_at": "2026-12-06T20:45:15.008+00:00",
+      "scheduled_end_at": "2026-12-06T21:45:15.008+00:00",
+      "fulfillment_type": "delivery",
+      "checklist": {},
+      "photo_required": false,
+      "has_photo": false
+    }
+  ],
+  "events": [
+    {
+      "event_id": 1,
+      "order_id": "A",
+      "type": "order.created",
+      "occurred_at": "2026-12-05T21:00:00+00:00",
+      "payload": {
+        "channel": "vk"
+      }
+    },
+    {
+      "event_id": 2,
+      "order_id": "B",
+      "type": "order.created",
+      "occurred_at": "2026-12-06T08:00:00+00:00",
+      "payload": {
+        "channel": "max"
+      }
+    },
+    {
+      "event_id": 3,
+      "order_id": "C",
+      "type": "order.created",
+      "occurred_at": "2026-12-06T09:00:00+00:00",
+      "payload": {
+        "channel": "site"
+      }
+    },
+    {
+      "event_id": 4,
+      "order_id": "D",
+      "type": "order.created",
+      "occurred_at": "2026-12-06T10:00:00+00:00",
+      "payload": {
+        "channel": "other"
+      }
+    },
+    {
+      "event_id": 5,
+      "order_id": "E",
+      "type": "order.created",
+      "occurred_at": "2026-12-06T20:59:59.999+00:00",
+      "payload": {
+        "channel": "site"
+      }
+    },
+    {
+      "event_id": 6,
+      "order_id": "F",
+      "type": "order.created",
+      "occurred_at": "2026-12-06T21:00:00+00:00",
+      "payload": {
+        "channel": "site"
+      }
+    },
+    {
+      "event_id": 7,
+      "order_id": "G",
+      "type": "order.created",
+      "occurred_at": "2026-12-05T20:59:59.999+00:00",
+      "payload": {
+        "channel": "other"
+      }
+    },
+    {
+      "event_id": 8,
+      "order_id": "A",
+      "type": "order.status_changed",
+      "occurred_at": "2026-12-06T14:45:25.785853+00:00",
+      "payload": {}
+    },
+    {
+      "event_id": 9,
+      "order_id": "A",
+      "type": "photo.attached",
+      "occurred_at": "2026-12-06T14:45:27.281811+00:00",
+      "payload": {}
+    },
+    {
+      "event_id": 10,
+      "order_id": "A",
+      "type": "checklist.updated",
+      "occurred_at": "2026-12-06T14:45:27.783142+00:00",
+      "payload": {}
+    },
+    {
+      "event_id": 11,
+      "order_id": "A",
+      "type": "order.status_changed",
+      "occurred_at": "2026-12-06T14:45:27.887516+00:00",
+      "payload": {}
+    },
+    {
+      "event_id": 12,
+      "order_id": "A",
+      "type": "checklist.updated",
+      "occurred_at": "2026-12-06T14:45:27.934356+00:00",
+      "payload": {}
+    },
+    {
+      "event_id": 13,
+      "order_id": "A",
+      "type": "checklist.updated",
+      "occurred_at": "2026-12-06T14:45:27.980667+00:00",
+      "payload": {}
+    },
+    {
+      "event_id": 14,
+      "order_id": "A",
+      "type": "order.status_changed",
+      "occurred_at": "2026-12-06T14:45:27.980667+00:00",
+      "payload": {}
+    },
+    {
+      "event_id": 15,
+      "order_id": "A",
+      "type": "payment.updated",
+      "occurred_at": "2026-12-06T14:45:28.124957+00:00",
+      "payload": {}
+    },
+    {
+      "event_id": 16,
+      "order_id": "A",
+      "type": "order.status_changed",
+      "occurred_at": "2026-12-06T14:45:28.181473+00:00",
+      "payload": {}
+    },
+    {
+      "event_id": 17,
+      "order_id": "A",
+      "type": "order.completed",
+      "occurred_at": "2026-12-06T14:45:28.181473+00:00",
+      "payload": {
+        "fulfillment_type": "delivery",
+        "scheduled_start_at": "2026-12-06T16:45:15.008+00:00",
+        "due_at": "2026-12-06T17:45:15.008+00:00",
+        "courier_called_at": "2026-12-06T14:45:27.934356+00:00",
+        "photo_required": false,
+        "photo_sent_at": null
+      }
+    },
+    {
+      "event_id": 18,
+      "order_id": "B",
+      "type": "order.status_changed",
+      "occurred_at": "2026-12-06T14:45:28.2745+00:00",
+      "payload": {}
+    },
+    {
+      "event_id": 19,
+      "order_id": "B",
+      "type": "checklist.updated",
+      "occurred_at": "2026-12-06T14:45:28.415604+00:00",
+      "payload": {}
+    },
+    {
+      "event_id": 20,
+      "order_id": "B",
+      "type": "order.status_changed",
+      "occurred_at": "2026-12-06T14:45:28.504265+00:00",
+      "payload": {}
+    },
+    {
+      "event_id": 21,
+      "order_id": "B",
+      "type": "checklist.updated",
+      "occurred_at": "2026-12-06T14:45:28.543164+00:00",
+      "payload": {}
+    },
+    {
+      "event_id": 22,
+      "order_id": "B",
+      "type": "checklist.updated",
+      "occurred_at": "2026-12-06T14:45:28.586903+00:00",
+      "payload": {}
+    },
+    {
+      "event_id": 23,
+      "order_id": "B",
+      "type": "order.status_changed",
+      "occurred_at": "2026-12-06T14:45:28.586903+00:00",
+      "payload": {}
+    },
+    {
+      "event_id": 24,
+      "order_id": "B",
+      "type": "payment.updated",
+      "occurred_at": "2026-12-06T14:45:28.649309+00:00",
+      "payload": {}
+    },
+    {
+      "event_id": 25,
+      "order_id": "B",
+      "type": "order.status_changed",
+      "occurred_at": "2026-12-06T14:45:28.808665+00:00",
+      "payload": {}
+    },
+    {
+      "event_id": 26,
+      "order_id": "B",
+      "type": "order.completed",
+      "occurred_at": "2026-12-06T14:45:28.808665+00:00",
+      "payload": {
+        "fulfillment_type": "delivery",
+        "scheduled_start_at": "2026-12-06T12:45:15.008+00:00",
+        "due_at": "2026-12-06T13:45:15.008+00:00",
+        "courier_called_at": "2026-12-06T14:45:28.543164+00:00",
+        "photo_required": false,
+        "photo_sent_at": null
+      }
+    },
+    {
+      "event_id": 27,
+      "order_id": "C",
+      "type": "order.status_changed",
+      "occurred_at": "2026-12-06T14:45:28.962947+00:00",
+      "payload": {}
+    },
+    {
+      "event_id": 28,
+      "order_id": "C",
+      "type": "checklist.updated",
+      "occurred_at": "2026-12-06T14:45:29.42427+00:00",
+      "payload": {}
+    },
+    {
+      "event_id": 29,
+      "order_id": "C",
+      "type": "order.status_changed",
+      "occurred_at": "2026-12-06T14:45:29.581528+00:00",
+      "payload": {}
+    },
+    {
+      "event_id": 30,
+      "order_id": "C",
+      "type": "payment.updated",
+      "occurred_at": "2026-12-06T14:45:29.772583+00:00",
+      "payload": {}
+    },
+    {
+      "event_id": 31,
+      "order_id": "C",
+      "type": "checklist.updated",
+      "occurred_at": "2026-12-06T14:45:30.100901+00:00",
+      "payload": {}
+    },
+    {
+      "event_id": 32,
+      "order_id": "C",
+      "type": "order.status_changed",
+      "occurred_at": "2026-12-06T14:45:30.100901+00:00",
+      "payload": {}
+    },
+    {
+      "event_id": 33,
+      "order_id": "C",
+      "type": "order.completed",
+      "occurred_at": "2026-12-06T14:45:30.100901+00:00",
+      "payload": {
+        "fulfillment_type": "pickup",
+        "scheduled_start_at": "2026-12-06T17:45:15.008+00:00",
+        "due_at": "2026-12-06T17:45:15.008+00:00",
+        "courier_called_at": null,
+        "photo_required": false,
+        "photo_sent_at": null
+      }
+    },
+    {
+      "event_id": 34,
+      "order_id": "D",
+      "type": "order.status_changed",
+      "occurred_at": "2026-12-06T14:45:30.327151+00:00",
+      "payload": {}
+    },
+    {
+      "event_id": 35,
+      "order_id": "D",
+      "type": "order.cancelled",
+      "occurred_at": "2026-12-06T14:45:30.327151+00:00",
+      "payload": {}
+    },
+    {
+      "event_id": 36,
+      "order_id": "E",
+      "type": "order.updated",
+      "occurred_at": "2026-12-06T14:45:30.408518+00:00",
+      "payload": {}
+    }
+  ]
+}

@@ -1,0 +1,653 @@
+{
+  "rpc": {
+    "settings": [
+      "search_path=\"\""
+    ],
+    "anon_execute": false,
+    "security_definer": true,
+    "authenticated_execute": true
+  },
+  "bucket": {
+    "id": "bouquets",
+    "public": false,
+    "file_size_limit": 5242880,
+    "allowed_mime_types": [
+      "image/jpeg",
+      "image/png",
+      "image/webp"
+    ]
+  },
+  "tables": [
+    {
+      "rls": true,
+      "name": "order_commands",
+      "columns": [
+        {
+          "name": "workspace_id",
+          "type": "uuid",
+          "required": true
+        },
+        {
+          "name": "command_id",
+          "type": "uuid",
+          "required": true
+        },
+        {
+          "name": "actor_id",
+          "type": "uuid",
+          "required": false
+        },
+        {
+          "name": "input_digest",
+          "type": "bytea",
+          "required": true
+        },
+        {
+          "name": "order_id",
+          "type": "uuid",
+          "required": true
+        },
+        {
+          "name": "result_version",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "required": true
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX order_commands_pkey ON public.order_commands USING btree (workspace_id, command_id)"
+      ],
+      "constraints": [
+        {
+          "name": "order_commands_actor_id_fkey",
+          "definition": "FOREIGN KEY (actor_id) REFERENCES auth.users(id) ON DELETE SET NULL"
+        },
+        {
+          "name": "order_commands_pkey",
+          "definition": "PRIMARY KEY (workspace_id, command_id)"
+        },
+        {
+          "name": "order_commands_workspace_id_order_id_fkey",
+          "definition": "FOREIGN KEY (workspace_id, order_id) REFERENCES orders(workspace_id, id)"
+        }
+      ],
+      "authenticated_delete": false,
+      "authenticated_insert": false,
+      "authenticated_select": false,
+      "authenticated_update": false
+    },
+    {
+      "rls": true,
+      "name": "order_events",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "required": true
+        },
+        {
+          "name": "workspace_id",
+          "type": "uuid",
+          "required": true
+        },
+        {
+          "name": "order_id",
+          "type": "uuid",
+          "required": true
+        },
+        {
+          "name": "actor_id",
+          "type": "uuid",
+          "required": false
+        },
+        {
+          "name": "command_id",
+          "type": "uuid",
+          "required": true
+        },
+        {
+          "name": "type",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "occurred_at",
+          "type": "timestamp with time zone",
+          "required": true
+        },
+        {
+          "name": "payload",
+          "type": "jsonb",
+          "required": true
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX order_events_pkey ON public.order_events USING btree (id)",
+        "CREATE UNIQUE INDEX order_events_workspace_id_command_id_type_key ON public.order_events USING btree (workspace_id, command_id, type)",
+        "CREATE INDEX events_by_workspace ON public.order_events USING btree (workspace_id, id)",
+        "CREATE INDEX events_by_time ON public.order_events USING btree (workspace_id, type, occurred_at)"
+      ],
+      "constraints": [
+        {
+          "name": "order_events_actor_id_fkey",
+          "definition": "FOREIGN KEY (actor_id) REFERENCES auth.users(id) ON DELETE SET NULL"
+        },
+        {
+          "name": "order_events_pkey",
+          "definition": "PRIMARY KEY (id)"
+        },
+        {
+          "name": "order_events_workspace_id_command_id_type_key",
+          "definition": "UNIQUE (workspace_id, command_id, type)"
+        },
+        {
+          "name": "order_events_workspace_id_order_id_fkey",
+          "definition": "FOREIGN KEY (workspace_id, order_id) REFERENCES orders(workspace_id, id)"
+        }
+      ],
+      "authenticated_delete": false,
+      "authenticated_insert": false,
+      "authenticated_select": true,
+      "authenticated_update": false
+    },
+    {
+      "rls": true,
+      "name": "order_photos",
+      "columns": [
+        {
+          "name": "object_key",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "workspace_id",
+          "type": "uuid",
+          "required": true
+        },
+        {
+          "name": "order_id",
+          "type": "uuid",
+          "required": true
+        },
+        {
+          "name": "uploaded_by",
+          "type": "uuid",
+          "required": false
+        },
+        {
+          "name": "activated_at",
+          "type": "timestamp with time zone",
+          "required": true
+        },
+        {
+          "name": "retired_at",
+          "type": "timestamp with time zone",
+          "required": false
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX order_photos_pkey ON public.order_photos USING btree (object_key)",
+        "CREATE UNIQUE INDEX order_active_photo ON public.order_photos USING btree (workspace_id, order_id) WHERE (retired_at IS NULL)"
+      ],
+      "constraints": [
+        {
+          "name": "order_photos_pkey",
+          "definition": "PRIMARY KEY (object_key)"
+        },
+        {
+          "name": "order_photos_uploaded_by_fkey",
+          "definition": "FOREIGN KEY (uploaded_by) REFERENCES auth.users(id) ON DELETE SET NULL"
+        },
+        {
+          "name": "order_photos_workspace_id_order_id_fkey",
+          "definition": "FOREIGN KEY (workspace_id, order_id) REFERENCES orders(workspace_id, id)"
+        }
+      ],
+      "authenticated_delete": false,
+      "authenticated_insert": false,
+      "authenticated_select": false,
+      "authenticated_update": false
+    },
+    {
+      "rls": true,
+      "name": "orders",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "required": true
+        },
+        {
+          "name": "workspace_id",
+          "type": "uuid",
+          "required": true
+        },
+        {
+          "name": "number",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "name": "channel",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "bouquet_description",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "fulfillment_type",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "scheduled_start_at",
+          "type": "timestamp with time zone",
+          "required": true
+        },
+        {
+          "name": "scheduled_end_at",
+          "type": "timestamp with time zone",
+          "required": false
+        },
+        {
+          "name": "customer_name",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "customer_phone",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "recipient_name",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "recipient_phone",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "delivery_address",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "card_text",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "comments",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "photo_required",
+          "type": "boolean",
+          "required": true
+        },
+        {
+          "name": "total_minor",
+          "type": "bigint",
+          "required": true
+        },
+        {
+          "name": "prepayment_minor",
+          "type": "bigint",
+          "required": true
+        },
+        {
+          "name": "additional_paid_minor",
+          "type": "bigint",
+          "required": true
+        },
+        {
+          "name": "checklist",
+          "type": "jsonb",
+          "required": true
+        },
+        {
+          "name": "photo_key",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "cancel_reason",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "version",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "required": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "required": true
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "required": true
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX orders_pkey ON public.orders USING btree (id)",
+        "CREATE UNIQUE INDEX orders_number_key ON public.orders USING btree (number)",
+        "CREATE UNIQUE INDEX orders_workspace_id_id_key ON public.orders USING btree (workspace_id, id)",
+        "CREATE INDEX orders_by_schedule ON public.orders USING btree (workspace_id, scheduled_start_at)",
+        "CREATE INDEX orders_by_creation ON public.orders USING btree (workspace_id, created_at)"
+      ],
+      "constraints": [
+        {
+          "name": "orders_additional_paid_minor_check",
+          "definition": "CHECK ((additional_paid_minor >= 0))"
+        },
+        {
+          "name": "orders_bouquet_description_check",
+          "definition": "CHECK (((length(btrim(bouquet_description)) >= 1) AND (length(btrim(bouquet_description)) <= 500)))"
+        },
+        {
+          "name": "orders_cancel_reason_check",
+          "definition": "CHECK ((length(cancel_reason) <= 500))"
+        },
+        {
+          "name": "orders_card_text_check",
+          "definition": "CHECK ((length(card_text) <= 500))"
+        },
+        {
+          "name": "orders_channel_check",
+          "definition": "CHECK ((channel = ANY (ARRAY['site'::text, 'vk'::text, 'max'::text, 'other'::text])))"
+        },
+        {
+          "name": "orders_check",
+          "definition": "CHECK (((prepayment_minor <= total_minor) AND (additional_paid_minor <= (total_minor - prepayment_minor))))"
+        },
+        {
+          "name": "orders_check1",
+          "definition": "CHECK ((((fulfillment_type = 'delivery'::text) AND (scheduled_end_at IS NOT NULL) AND isfinite(scheduled_end_at) AND (scheduled_end_at > scheduled_start_at) AND (btrim(recipient_name) <> ''::text) AND (recipient_phone <> ''::text) AND (btrim(delivery_address) <> ''::text)) OR ((fulfillment_type = 'pickup'::text) AND (scheduled_end_at IS NULL) AND (delivery_address = ''::text) AND (status <> 'transit'::text))))"
+        },
+        {
+          "name": "orders_check2",
+          "definition": "CHECK (((status = 'cancelled'::text) = (btrim(cancel_reason) <> ''::text)))"
+        },
+        {
+          "name": "orders_checklist_check",
+          "definition": "CHECK ((jsonb_typeof(checklist) = 'object'::text))"
+        },
+        {
+          "name": "orders_comments_check",
+          "definition": "CHECK ((length(comments) <= 1000))"
+        },
+        {
+          "name": "orders_created_by_fkey",
+          "definition": "FOREIGN KEY (created_by) REFERENCES auth.users(id) ON DELETE SET NULL"
+        },
+        {
+          "name": "orders_customer_name_check",
+          "definition": "CHECK (((length(btrim(customer_name)) >= 1) AND (length(btrim(customer_name)) <= 100)))"
+        },
+        {
+          "name": "orders_customer_phone_check",
+          "definition": "CHECK ((customer_phone ~ '^\\+[1-9][0-9]{9,14}$'::text))"
+        },
+        {
+          "name": "orders_delivery_address_check",
+          "definition": "CHECK ((length(delivery_address) <= 300))"
+        },
+        {
+          "name": "orders_fulfillment_type_check",
+          "definition": "CHECK ((fulfillment_type = ANY (ARRAY['delivery'::text, 'pickup'::text])))"
+        },
+        {
+          "name": "orders_number_key",
+          "definition": "UNIQUE (number)"
+        },
+        {
+          "name": "orders_pkey",
+          "definition": "PRIMARY KEY (id)"
+        },
+        {
+          "name": "orders_prepayment_minor_check",
+          "definition": "CHECK ((prepayment_minor >= 0))"
+        },
+        {
+          "name": "orders_recipient_name_check",
+          "definition": "CHECK ((length(recipient_name) <= 100))"
+        },
+        {
+          "name": "orders_recipient_phone_check",
+          "definition": "CHECK (((recipient_phone = ''::text) OR (recipient_phone ~ '^\\+[1-9][0-9]{9,14}$'::text)))"
+        },
+        {
+          "name": "orders_scheduled_start_at_check",
+          "definition": "CHECK (isfinite(scheduled_start_at))"
+        },
+        {
+          "name": "orders_status_check",
+          "definition": "CHECK ((status = ANY (ARRAY['new'::text, 'assembling'::text, 'ready'::text, 'transit'::text, 'completed'::text, 'cancelled'::text])))"
+        },
+        {
+          "name": "orders_total_minor_check",
+          "definition": "CHECK (((total_minor >= 1) AND (total_minor <= '10000000000'::bigint)))"
+        },
+        {
+          "name": "orders_version_check",
+          "definition": "CHECK ((version >= 1))"
+        },
+        {
+          "name": "orders_workspace_id_fkey",
+          "definition": "FOREIGN KEY (workspace_id) REFERENCES workspaces(id)"
+        },
+        {
+          "name": "orders_workspace_id_id_key",
+          "definition": "UNIQUE (workspace_id, id)"
+        }
+      ],
+      "authenticated_delete": false,
+      "authenticated_insert": false,
+      "authenticated_select": true,
+      "authenticated_update": false
+    },
+    {
+      "rls": true,
+      "name": "workspace_members",
+      "columns": [
+        {
+          "name": "workspace_id",
+          "type": "uuid",
+          "required": true
+        },
+        {
+          "name": "user_id",
+          "type": "uuid",
+          "required": true
+        },
+        {
+          "name": "role",
+          "type": "text",
+          "required": true
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX workspace_members_pkey ON public.workspace_members USING btree (workspace_id, user_id)",
+        "CREATE INDEX memberships_by_user ON public.workspace_members USING btree (user_id)"
+      ],
+      "constraints": [
+        {
+          "name": "workspace_members_pkey",
+          "definition": "PRIMARY KEY (workspace_id, user_id)"
+        },
+        {
+          "name": "workspace_members_role_check",
+          "definition": "CHECK ((role = ANY (ARRAY['owner'::text, 'manager'::text])))"
+        },
+        {
+          "name": "workspace_members_user_id_fkey",
+          "definition": "FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE"
+        },
+        {
+          "name": "workspace_members_workspace_id_fkey",
+          "definition": "FOREIGN KEY (workspace_id) REFERENCES workspaces(id)"
+        }
+      ],
+      "authenticated_delete": false,
+      "authenticated_insert": false,
+      "authenticated_select": true,
+      "authenticated_update": false
+    },
+    {
+      "rls": true,
+      "name": "workspaces",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "required": true
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "kind",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "timezone",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "pickup_address",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "required": true
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX workspaces_pkey ON public.workspaces USING btree (id)"
+      ],
+      "constraints": [
+        {
+          "name": "workspaces_kind_check",
+          "definition": "CHECK ((kind = ANY (ARRAY['demo'::text, 'work'::text])))"
+        },
+        {
+          "name": "workspaces_name_check",
+          "definition": "CHECK (((length(btrim(name)) >= 1) AND (length(btrim(name)) <= 100)))"
+        },
+        {
+          "name": "workspaces_pkey",
+          "definition": "PRIMARY KEY (id)"
+        }
+      ],
+      "authenticated_delete": false,
+      "authenticated_insert": false,
+      "authenticated_select": true,
+      "authenticated_update": false
+    }
+  ],
+  "version": "17.12",
+  "policies": [
+    {
+      "cmd": "SELECT",
+      "qual": "((bucket_id = 'bouquets'::text) AND (EXISTS ( SELECT 1\n   FROM orders o\n  WHERE (o.photo_key = objects.name))))",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "objects",
+      "permissive": "PERMISSIVE",
+      "policyname": "bouquet_download",
+      "schemaname": "storage",
+      "with_check": null
+    },
+    {
+      "cmd": "INSERT",
+      "qual": null,
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "objects",
+      "permissive": "PERMISSIVE",
+      "policyname": "bouquet_upload",
+      "schemaname": "storage",
+      "with_check": "((bucket_id = 'bouquets'::text) AND (split_part(name, '/'::text, 3) = (( SELECT auth.uid() AS uid))::text) AND (name ~ '^[0-9a-f-]{36}/[0-9a-f-]{36}/[0-9a-f-]{36}/[0-9a-f-]{36}$'::text) AND (EXISTS ( SELECT 1\n   FROM orders o\n  WHERE (((o.workspace_id)::text = split_part(objects.name, '/'::text, 1)) AND ((o.id)::text = split_part(objects.name, '/'::text, 2)) AND (o.status = ANY (ARRAY['new'::text, 'assembling'::text]))))))"
+    },
+    {
+      "cmd": "SELECT",
+      "qual": "(EXISTS ( SELECT 1\n   FROM workspace_members m\n  WHERE ((m.workspace_id = order_events.workspace_id) AND (m.user_id = ( SELECT auth.uid() AS uid)))))",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "order_events",
+      "permissive": "PERMISSIVE",
+      "policyname": "events_members_read",
+      "schemaname": "public",
+      "with_check": null
+    },
+    {
+      "cmd": "SELECT",
+      "qual": "(EXISTS ( SELECT 1\n   FROM workspace_members m\n  WHERE ((m.workspace_id = orders.workspace_id) AND (m.user_id = ( SELECT auth.uid() AS uid)))))",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "orders",
+      "permissive": "PERMISSIVE",
+      "policyname": "orders_members_read",
+      "schemaname": "public",
+      "with_check": null
+    },
+    {
+      "cmd": "SELECT",
+      "qual": "(user_id = ( SELECT auth.uid() AS uid))",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "workspace_members",
+      "permissive": "PERMISSIVE",
+      "policyname": "membership_self",
+      "schemaname": "public",
+      "with_check": null
+    },
+    {
+      "cmd": "SELECT",
+      "qual": "(EXISTS ( SELECT 1\n   FROM workspace_members m\n  WHERE ((m.workspace_id = workspaces.id) AND (m.user_id = ( SELECT auth.uid() AS uid)))))",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "workspaces",
+      "permissive": "PERMISSIVE",
+      "policyname": "workspace_members_read",
+      "schemaname": "public",
+      "with_check": null
+    }
+  ]
+}

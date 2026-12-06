@@ -54,7 +54,7 @@ test('доставка с фото, чек-листом, оплатой и по�
   await expect(thumbnail).toHaveAttribute('src', /^blob:/)
   await expect.poll(() => thumbnail.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBe(192)
   await page.getByRole('link', { name: 'Аналитика' }).click()
-  await expect(page.getByRole('heading', { name: 'Курьер вызван вовремя' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Курьер вызван до начала доставки' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Создано заказов' }).locator('..')).toContainText('7')
 })
 
@@ -125,6 +125,25 @@ test('календарь и нижняя панель помещаются на 
       expect(dimensions.lastCard).toBeLessThanOrEqual(dimensions.nav)
     }
   }
+})
+
+test('пустая форма не сохраняется, редактирование подтверждается и переживает перезагрузку', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('link', { name: 'Новый заказ' }).click()
+  await page.getByRole('button', { name: 'Сохранить заказ' }).click()
+  await expect(page.getByRole('heading', { name: 'Новый заказ' })).toBeVisible()
+  await expect(page.getByLabel('Описание букета')).toBeFocused()
+  await expect(page.getByLabel('Описание букета')).toHaveAttribute('aria-invalid', 'true')
+  await expect(page.getByRole('status')).toHaveCount(0)
+  await newOrder(page, 'Учебная проверка подтверждения', 'pickup')
+  await page.getByRole('button', { name: 'Сохранить заказ' }).click()
+  await expect(page.getByRole('status')).toHaveText('Заказ создан')
+  await page.getByRole('link', { name: 'Изменить' }).click()
+  await page.getByLabel('Описание букета').fill('Учебный заказ после редактирования')
+  await page.getByRole('button', { name: 'Сохранить заказ' }).click()
+  await expect(page.getByRole('status')).toHaveText('Изменения сохранены')
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Учебный заказ после редактирования' })).toBeVisible()
 })
 
 test('приоритеты, цвета, все предупреждения, быстрые фильтры и даты групп', async ({ page }) => {
