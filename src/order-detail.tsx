@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { ArrowLeft, ArrowRight, Camera, Check, Circle, Clock3, Image, MapPin, Pencil, Phone, Upload } from 'lucide-react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { actions, balance, channels, dateKey, formatDay, fulfillment, money, nextStatus, paid, parseMoney, taskDone, taskLabels, tasks, terminal, timeKey, warnings, type Command, type ManualTask, type Order, type Workspace } from './domain'
-import { conflict, photoError, problem, type Repository } from './repository'
+import { conflict, newId, photoError, problem, type Repository } from './repository'
 import { AlertLine, Empty, ErrorNote, FormField, PageHeader, PaymentPill, Section, StatusPill } from './ui'
 import type { SaveOrder } from './order-form'
 
@@ -89,7 +89,7 @@ function Detail({ order, workspace, now, repository, save, reload }: Omit<Detail
           if (!file) return
           const issue = photoError(file)
           setError(issue ?? '')
-          setPhotoFile(issue ? undefined : { file, key: crypto.randomUUID() })
+          setPhotoFile(issue ? undefined : { file, key: newId() })
           event.target.value = ''
         }} /></label>{photoFile && <><span className="small muted">{photoFile.file.name}</span><button className="button primary" disabled={saving} onClick={() => void run({ kind: 'photo', key: photoFile.key }, photoFile.file)}>Загрузить фото</button></>}</div>}
       </Section>

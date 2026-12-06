@@ -4,9 +4,20 @@ import { applyCommand, completion, dateKey, localInstant, plusDays, type Command
 const url = import.meta.env.VITE_SUPABASE_URL?.trim()
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim()
 export const cloudConfigured = Boolean(url || key)
-export const supabase = url && key ? createClient(url, key) : null
+function configuredClient() {
+  if (!url || !key) return null
+  try { return createClient(url, key) } catch { return null }
+}
+export const supabase = configuredClient()
 export const localWorkspace: Workspace = { id: 'floracrm-demo-v1', name: 'Цветочная мастерская', kind: 'demo', timezone: 'Europe/Moscow', pickup_address: 'Учебная улица, 1', role: 'owner' }
 export const conflict = 'Заказ уже изменён. Откройте актуальную версию и проверьте свои правки.'
+export function newId() {
+  const bytes = crypto.getRandomValues(new Uint8Array(16))
+  bytes[6] = (bytes[6] & 15) | 64
+  bytes[8] = (bytes[8] & 63) | 128
+  const hex = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('')
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
+}
 const fileTypes = ['image/jpeg', 'image/png', 'image/webp']
 const bucket = 'bouquets'
 
@@ -60,16 +71,20 @@ export function cloudRepository(workspace: Workspace, userId: string): Repositor
     async write(request, file) {
       const command = request.command
       const objectKey = `${workspace.id}/${request.orderId}/${userId}/${request.id}`
-      if (command.kind === 'photo' && file) {
-        const validation = photoError(file)
-        if (validation) throw new Error(validation)
-        const { error } = await client.storage.from(bucket).upload(objectKey, file, { upsert: false, contentType: file.type })
-        if (error && !/already exists|duplicate/i.test(error.message) && !('statusCode' in error && String(error.statusCode) === '409')) throw error
-      }
-      const { data, error } = await client.rpc('apply_order_command', {
+      const commit = () => client.rpc('apply_order_command', {
         p_workspace: workspace.id, p_command_id: request.id, p_order: request.orderId,
         p_version: request.version, p_body: command.kind === 'photo' ? { ...command, key: objectKey } : command,
       })
+      if (command.kind === 'photo' && file) {
+        const validation = photoError(file)
+        if (validation) throw new Error(validation)
+        const probe = await commit()
+        if (!probe.error) return (probe.data as { order_id: string }).order_id
+        if (probe.error.code !== 'FL404') throw probe.error
+        const { error } = await client.storage.from(bucket).upload(objectKey, file, { upsert: false, contentType: file.type })
+        if (error && !/already exists|duplicate/i.test(error.message) && !('statusCode' in error && String(error.statusCode) === '409')) throw error
+      }
+      const { data, error } = await commit()
       if (error) throw error
       return (data as { order_id: string }).order_id
     },

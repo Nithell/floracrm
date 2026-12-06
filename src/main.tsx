@@ -8,7 +8,7 @@ import { Calendar, Orders } from './calendar'
 import type { Command, Order, Workspace } from './domain'
 import { OrderDetail } from './order-detail'
 import { OrderForm } from './order-form'
-import { cloudConfigured, cloudRepository, demoRepository, listWorkspaces, localWorkspace, problem, supabase, type Repository, type Request, type Snapshot } from './repository'
+import { cloudConfigured, cloudRepository, demoRepository, listWorkspaces, localWorkspace, newId, problem, supabase, type Repository, type Request, type Snapshot } from './repository'
 import { Brand, Empty, ErrorNote, FormField, Loading, PageHeader, Section, Toast } from './ui'
 import './styles.css'
 
@@ -117,7 +117,7 @@ function WorkspaceApp({ workspace, workspaces, repository, local = false, choose
       if (current.fingerprint === fingerprint) return current.promise
       throw new Error('Дождитесь сохранения предыдущего действия.')
     }
-    const entry = current?.fingerprint === fingerprint ? current : { fingerprint, request: { id: crypto.randomUUID(), command, orderId: order?.id ?? null, version: order?.version ?? null } }
+    const entry = current?.fingerprint === fingerprint ? current : { fingerprint, request: { id: newId(), command, orderId: order?.id ?? null, version: order?.version ?? null } }
     pending.current = entry
     entry.promise = (async () => {
       try {
