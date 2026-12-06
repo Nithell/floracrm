@@ -1,0 +1,166 @@
+import { StrictMode, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { createRoot } from 'react-dom/client'
+import { createBrowserRouter, Navigate, NavLink, Route, RouterProvider, Routes, useLocation, useParams } from 'react-router-dom'
+import { BarChart3, CalendarDays, ClipboardList, Flower2, LogOut, RefreshCw, Settings as SettingsIcon, ShieldCheck, Smartphone, Store, WifiOff } from 'lucide-react'
+import type { Session } from '@supabase/supabase-js'
+import { Analytics } from './analytics'
+import { Calendar, Orders } from './calendar'
+import type { Command, Order, Workspace } from './domain'
+import { OrderDetail } from './order-detail'
+import { OrderForm } from './order-form'
+import { cloudConfigured, cloudRepository, demoRepository, listWorkspaces, localWorkspace, problem, supabase, type Repository, type Request, type Snapshot } from './repository'
+import { Brand, Empty, ErrorNote, FormField, Loading, PageHeader, Section, Toast } from './ui'
+import './styles.css'
+
+const navigation = [
+  { to: '/', label: 'Календарь', Icon: CalendarDays }, { to: '/orders', label: 'Заказы', Icon: ClipboardList },
+  { to: '/analytics', label: 'Аналитика', Icon: BarChart3 }, { to: '/settings', label: 'Настройки', Icon: SettingsIcon },
+]
+
+function AuthLayout({ children }: { children: React.ReactNode }) { return <main className="auth-layout"><Brand />{children}</main> }
+
+function SignIn() {
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [failure, setFailure] = useState('')
+  async function submit(event: FormEvent) {
+    event.preventDefault()
+    if (!supabase || busy) return
+    setBusy(true); setFailure('')
+    try {
+      const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
+      if (error) setFailure(error.status === 400 ? 'Проверьте почту и пароль.' : problem(error))
+    } catch (error) { setFailure(problem(error)) }
+    finally { setBusy(false) }
+  }
+  return <AuthLayout><form className="panel auth-card" onSubmit={submit}><h1>Вход в FloraCRM</h1><p className="muted">Используйте учётную запись магазина.</p><div className="fields"><FormField label="Электронная почта"><input type="email" autoComplete="username" required value={email} onChange={e => setEmail(e.target.value)} /></FormField><FormField label="Пароль"><input type="password" autoComplete="current-password" required value={password} onChange={e => setPassword(e.target.value)} /></FormField>{failure && <ErrorNote>{failure}</ErrorNote>}<button className="button primary" disabled={busy}>{busy ? 'Входим…' : 'Войти'}</button></div></form></AuthLayout>
+}
+
+function SessionGate() {
+  const [session, setSession] = useState<Session | null>()
+  useEffect(() => {
+    if (!supabase) return
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, current) => setSession(current))
+    return () => subscription.unsubscribe()
+  }, [])
+  if (!cloudConfigured) return <WorkspaceApp workspace={localWorkspace} workspaces={[localWorkspace]} repository={demoRepository} local />
+  if (!supabase) return <AuthLayout><ErrorNote>Укажите адрес и публичный ключ Supabase в параметрах запуска.</ErrorNote></AuthLayout>
+  if (session === undefined) return <AuthLayout><Loading /></AuthLayout>
+  if (!session) return <SignIn />
+  return <Access key={session.user.id} userId={session.user.id} email={session.user.email} />
+}
+
+function Access({ userId, email }: { userId: string; email?: string }) {
+  const [workspaces, setWorkspaces] = useState<Workspace[]>()
+  const [choice, setChoice] = useState('')
+  const [error, setError] = useState('')
+  const [attempt, setAttempt] = useState(0)
+  const client = supabase!
+  useEffect(() => {
+    let active = true
+    listWorkspaces(userId).then(value => { if (active) { setWorkspaces(value); setError('') } }).catch(failure => { if (active) setError(problem(failure)) })
+    return () => { active = false }
+  }, [userId, attempt])
+  const workspace = workspaces?.find(item => item.id === choice) ?? workspaces?.[0]
+  const repository = useMemo(() => workspace ? cloudRepository(workspace, userId) : undefined, [workspace, userId])
+  async function signOut() { const { error: failure } = await client.auth.signOut({ scope: 'local' }); if (failure) throw failure }
+  if (error || (workspaces && !workspace)) return <AuthLayout>{error ? <ErrorNote>{error}</ErrorNote> : <Empty title="Нет доступа к рабочему пространству" note="Попросите владельца магазина добавить вашу учётную запись." />}<button className="button secondary" onClick={() => { setError(''); setAttempt(n => n + 1) }}>Обновить доступ</button><button className="button secondary" onClick={() => void signOut().catch(failure => setError(problem(failure)))}>Выйти</button></AuthLayout>
+  if (!workspace || !repository || !workspaces) return <AuthLayout><Loading /></AuthLayout>
+  return <WorkspaceApp key={workspace.id} workspace={workspace} repository={repository} workspaces={workspaces} choose={setChoice} email={email} signOut={signOut} />
+}
+
+function WorkspaceApp({ workspace, workspaces, repository, local = false, choose, email, signOut }: { workspace: Workspace; workspaces: Workspace[]; repository: Repository; local?: boolean; choose?: (id: string) => void; email?: string; signOut?: () => Promise<void> }) {
+  const [snapshot, setSnapshot] = useState<Snapshot>()
+  const [failure, setFailure] = useState('')
+  const [message, setMessage] = useState('')
+  const [now, setNow] = useState(new Date())
+  const [online, setOnline] = useState(navigator.onLine)
+  const [search, setSearch] = useState('')
+  const counter = useRef(0)
+  const pending = useRef<{ fingerprint: string; request: Request; promise?: Promise<string> } | undefined>(undefined)
+  const location = useLocation()
+
+  async function reload() {
+    const revision = ++counter.current
+    try {
+      const value = await repository.read()
+      if (revision === counter.current) { setFailure(''); setSnapshot(value); setNow(new Date()) }
+    } catch (error) {
+      if (revision === counter.current) setFailure(problem(error))
+    }
+  }
+
+  useEffect(() => {
+    const onTime = () => setNow(new Date())
+    const onNetwork = () => { setOnline(navigator.onLine); if (navigator.onLine) void reload() }
+    const onFocus = () => { if (document.visibilityState === 'visible') { onTime(); void reload() } }
+    const timer = window.setInterval(onTime, 60_000)
+    window.addEventListener('online', onNetwork); window.addEventListener('offline', onNetwork)
+    document.addEventListener('visibilitychange', onFocus)
+    void reload()
+    return () => {
+      counter.current++
+      window.clearInterval(timer)
+      window.removeEventListener('online', onNetwork); window.removeEventListener('offline', onNetwork)
+      document.removeEventListener('visibilitychange', onFocus)
+    }
+  }, [repository])
+  useEffect(() => { if (!message) return; const timeout = window.setTimeout(() => setMessage(''), 3500); return () => window.clearTimeout(timeout) }, [message])
+  useEffect(() => { window.scrollTo(0, 0) }, [location.pathname])
+
+  async function save(command: Command, order?: Order, file?: File) {
+    if (!online && !local) throw new Error('Нет подключения. Восстановите сеть и повторите сохранение.')
+    const fingerprint = JSON.stringify([order?.id, order?.version, command])
+    const current = pending.current
+    if (current?.promise) {
+      if (current.fingerprint === fingerprint) return current.promise
+      throw new Error('Дождитесь сохранения предыдущего действия.')
+    }
+    const entry = current?.fingerprint === fingerprint ? current : { fingerprint, request: { id: crypto.randomUUID(), command, orderId: order?.id ?? null, version: order?.version ?? null } }
+    pending.current = entry
+    entry.promise = (async () => {
+      try {
+        const id = await repository.write(entry.request, file)
+        await reload()
+        setMessage(command.kind === 'photo' ? 'Фото сохранено' : command.kind === 'create' ? 'Заказ создан' : 'Изменения сохранены')
+        pending.current = undefined
+        return id
+      } finally { entry.promise = undefined }
+    })()
+    return entry.promise
+  }
+
+  const view = { orders: snapshot?.orders ?? [], workspace, now }
+  const settings = <Settings workspace={workspace} workspaces={workspaces} choose={choose} local={local} email={email} signOut={signOut} reload={reload} />
+  const nav = navigation.map(({ to, label, Icon }) => <NavLink key={to} end={to === '/'} to={to} className={({ isActive }) => isActive ? 'nav-item active' : 'nav-item'}><Icon size={21} strokeWidth={1.8} /><span>{label}</span></NavLink>)
+  return <div className="app-shell"><aside className="sidebar"><Brand /><nav aria-label="Разделы">{nav}</nav><div className="sidebar-footer"><div className="store-icon"><Store size={18} /></div><div><strong>{workspace.name}</strong><small>{workspace.kind === 'demo' ? 'Учебное пространство' : 'Рабочее пространство'}</small></div></div></aside>
+    <div className="main-shell"><header className="topbar"><div className="mobile-brand"><Brand /></div><div className="desktop-context"><Store size={17} />{workspace.name}</div><span className={`workspace-badge ${workspace.kind}`}><ShieldCheck size={15} />{workspace.kind === 'demo' ? 'Учебный режим' : 'Рабочий режим'}</span></header>
+      <main className="content" id="main-content">
+        {!online && !local && <div className="notice notice-warn" role="status"><WifiOff size={18} /><span>Нет сети. Изменения можно сохранить после восстановления подключения.</span></div>}
+        {failure && <div className="load-error"><ErrorNote>{failure}</ErrorNote><button className="button secondary" onClick={() => void reload()}><RefreshCw size={17} />Повторить загрузку</button></div>}
+        {snapshot ? <Routes><Route index element={<Calendar {...view} />} /><Route path="orders" element={<Orders {...view} search={search} setSearch={setSearch} />} /><Route path="orders/new" element={<OrderForm workspace={workspace} save={save} reload={reload} />} /><Route path="orders/:id" element={<OrderDetail {...view} save={save} repository={repository} reload={reload} />} /><Route path="orders/:id/edit" element={<EditOrder orders={snapshot.orders} workspace={workspace} save={save} reload={reload} />} /><Route path="analytics" element={<Analytics snapshot={snapshot} workspace={workspace} now={now} />} /><Route path="settings" element={settings} /><Route path="*" element={<Navigate to="/" replace />} /></Routes> : failure ? settings : <Loading />}
+      </main>
+    </div><nav className="mobile-nav" aria-label="Основная навигация">{nav}</nav>{message && <Toast message={message} />}
+  </div>
+}
+
+function EditOrder({ orders, ...props }: { orders: Order[] } & Omit<Parameters<typeof OrderForm>[0], 'order'>) {
+  const { id } = useParams()
+  const order = orders.find(item => item.id === id)
+  if (!order) return <Empty title="Заказ не найден" note="Выберите заказ в списке." />
+  if (order.status === 'cancelled' || order.status === 'completed') return <Navigate to={`/orders/${order.id}`} replace />
+  return <OrderForm key={order.id} order={order} {...props} />
+}
+
+function Settings({ workspace, workspaces, choose, local, email, signOut, reload }: { workspace: Workspace; workspaces: Workspace[]; choose?: (id: string) => void; local: boolean; email?: string; signOut?: () => Promise<void>; reload: () => void }) {
+  const [error, setError] = useState('')
+  return <><PageHeader title="Настройки" description="Пространство, доступ и установка приложения" />
+    <div className="detail-layout"><Section title="Пространство"><div className="fields">{workspaces.length > 1 ? <FormField label="Активное пространство"><select value={workspace.id} onChange={e => choose?.(e.target.value)}>{workspaces.map(item => <option key={item.id} value={item.id}>{item.name}{item.kind === 'demo' ? ' · учебное' : ''}</option>)}</select></FormField> : <p className="setting-value"><Store size={18} />{workspace.name}</p>}<dl className="contact-list"><div><dt>Часовой пояс</dt><dd>{workspace.timezone}</dd></div><div><dt>Адрес самовывоза</dt><dd>{workspace.pickup_address}</dd></div></dl><button className="button secondary" onClick={reload}><RefreshCw size={17} />Обновить данные</button></div></Section>
+    <Section title="Доступ"><p className="setting-value"><ShieldCheck size={19} />{local ? 'Локальная демонстрация' : workspace.role === 'owner' ? 'Владелец' : 'Менеджер'}</p>{email && <p>{email}</p>}{local && <p className="muted">Данные синтетические и хранятся в этом браузере. Для рабочих заказов запустите приложение с Supabase и войдите в аккаунт магазина.</p>}{signOut && <button className="button secondary" onClick={() => void signOut().catch(failure => setError(problem(failure)))}><LogOut size={18} />Выйти</button>}{error && <ErrorNote>{error}</ErrorNote>}</Section>
+    <Section title="На экране телефона"><p className="setting-value"><Smartphone size={19} />Открывайте FloraCRM с домашнего экрана</p><p className="muted">На Android выберите «Установить приложение» в меню Chrome. На iPhone откройте «Поделиться» в Safari и выберите «На экран Домой». Для установки откройте HTTPS-адрес.</p></Section>
+    <Section title="О FloraCRM"><p className="setting-value"><Flower2 size={19} />FloraCRM · 0.1.0</p><p className="muted">Предупреждения обновляются, пока приложение открыто. Курьеров вызывают и фотографии клиентам отправляют вручную.</p></Section></div></>
+}
+
+const router = createBrowserRouter([{ path: '*', element: <SessionGate /> }])
+createRoot(document.getElementById('root')!).render(<StrictMode><RouterProvider router={router} /></StrictMode>)
