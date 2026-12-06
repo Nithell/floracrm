@@ -1,6 +1,6 @@
 import { StrictMode, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { createRoot } from 'react-dom/client'
-import { createBrowserRouter, Navigate, NavLink, Route, RouterProvider, Routes, useLocation, useParams } from 'react-router-dom'
+import { createBrowserRouter, createHashRouter, Navigate, NavLink, Route, RouterProvider, Routes, useLocation, useParams } from 'react-router-dom'
 import { BarChart3, CalendarDays, ClipboardList, Flower2, LogOut, RefreshCw, Settings as SettingsIcon, ShieldCheck, Smartphone, Store, WifiOff } from 'lucide-react'
 import type { Session } from '@supabase/supabase-js'
 import { Analytics } from './analytics'
@@ -162,5 +162,6 @@ function Settings({ workspace, workspaces, choose, local, email, signOut, reload
     <Section title="О FloraCRM"><p className="setting-value"><Flower2 size={19} />FloraCRM · 0.1.0</p><p className="muted">Предупреждения обновляются, пока приложение открыто. Курьеров вызывают и фотографии клиентам отправляют вручную.</p></Section></div></>
 }
 
-const router = createBrowserRouter([{ path: '*', element: <SessionGate /> }])
+const createRouter = import.meta.env.MODE === 'pages' ? createHashRouter : createBrowserRouter
+const router = createRouter([{ path: '*', element: <SessionGate /> }])
 createRoot(document.getElementById('root')!).render(<StrictMode><RouterProvider router={router} /></StrictMode>)

@@ -1,8 +1,8 @@
 import { createClient } from '@supabase/supabase-js'
 import { applyCommand, completion, dateKey, localInstant, plusDays, type Command, type Order, type OrderEvent, type OrderInput, type Workspace } from './domain'
 
-const url = import.meta.env.VITE_SUPABASE_URL?.trim()
-const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim()
+const url = import.meta.env.MODE === 'pages' ? undefined : import.meta.env.VITE_SUPABASE_URL?.trim()
+const key = import.meta.env.MODE === 'pages' ? undefined : import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim()
 export const cloudConfigured = Boolean(url || key)
 function configuredClient() {
   if (!url || !key) return null
