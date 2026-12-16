@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowLeft, ArrowRight, Camera, Check, Circle, Clock3, MapPin, Pencil, Phone } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Camera, Check, Circle, Clock3, MapPin, Pencil, Phone, RefreshCw } from 'lucide-react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { actions, balance, channels, dateKey, formatDay, fulfillment, money, nextStatus, paid, parseMoney, taskDone, taskLabels, tasks, terminal, timeKey, warnings, type Command, type ManualTask, type Order, type Workspace } from './domain'
 import { conflict, problem, type Repository } from './repository'
@@ -52,7 +52,10 @@ function Detail({ order, workspace, now, repository, save, reload }: Omit<Detail
   const contact = (title: string, name: string, phone: string) => <div><dt>{title}</dt><dd>{name || '—'}</dd>{phone && <dd><a className="contact-link" href={`tel:${phone}`}><Phone size={15} />{phone}</a></dd>}</div>
   return <>
     <Link className="back-link" to={back}><ArrowLeft size={18} />К списку</Link>
-    <PageHeader title={`Заказ № ${order.number}`} description={channels[order.channel]}>{!terminal(order) && <Link className="button secondary" to={`/orders/${order.id}/edit`} state={{ back }}><Pencil size={17} />Изменить</Link>}</PageHeader>
+    <PageHeader title={`Заказ № ${order.number}`} description={channels[order.channel]}><div className="order-detail-actions">
+      <button className="icon-button" disabled={saving} aria-label="Обновить заказ" onClick={reload}><RefreshCw size={17} /></button>
+      {!terminal(order) && <Link className="button secondary" to={`/orders/${order.id}/edit`} state={{ back }}><Pencil size={17} />Изменить</Link>}
+    </div></PageHeader>
     <div className="detail-layout">
       <Section title={order.bouquet_description}><div className="detail-tags"><StatusPill order={order} /><PaymentPill order={order} /></div>
         <div className="detail-info"><p><Clock3 size={18} /><span>{formatDay(dateKey(order.scheduled_start_at, workspace.timezone), { day: 'numeric', month: 'long', weekday: 'long' })} · {timeKey(order.scheduled_start_at, workspace.timezone)}{order.scheduled_end_at && ` – ${dateKey(order.scheduled_end_at, workspace.timezone) !== dateKey(order.scheduled_start_at, workspace.timezone) ? `${formatDay(dateKey(order.scheduled_end_at, workspace.timezone), { day: 'numeric', month: 'long' })} ` : ''}${timeKey(order.scheduled_end_at, workspace.timezone)}`}</span></p><p><MapPin size={18} /><span>{fulfillment[order.fulfillment_type]} · {method ? order.delivery_address : workspace.pickup_address}</span></p></div>

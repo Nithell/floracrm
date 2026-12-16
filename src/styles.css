@@ -46,6 +46,7 @@ svg { flex-shrink: 0; vertical-align: middle; }
 .florist-order-status { display: flex; gap: 5px; flex-wrap: wrap; }
 .florist-order-detail { border-top: 1px solid var(--line); padding: 9px 12px 12px; overflow-wrap: anywhere; }
 .florist-card-text { white-space: pre-wrap; }
+.order-detail-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
 .page-header { display: flex; justify-content: space-between; align-items: start; gap: 10px; margin-bottom: 17px; }
 .page-header h1 { font-size: clamp(22px, 5.6vw, 32px); line-height: 1.15; letter-spacing: -.65px; font-weight: 730; }
 .page-header p { color: var(--muted); font-size: 13px; margin-top: 6px; line-height: 1.4; }

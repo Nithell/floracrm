@@ -83,6 +83,7 @@ function WorkspaceApp({ workspace, workspaces, repository, local = false, choose
   const counter = useRef(0)
   const pending = useRef<{ fingerprint: string; request: Request; promise?: Promise<string> } | undefined>(undefined)
   const location = useLocation()
+  const previousPath = useRef(location.pathname)
 
   async function reload() {
     const revision = ++counter.current
@@ -110,6 +111,11 @@ function WorkspaceApp({ workspace, workspaces, repository, local = false, choose
     }
   }, [repository])
   useEffect(() => { if (!message) return; const timeout = window.setTimeout(() => setMessage(''), 3500); return () => window.clearTimeout(timeout) }, [message])
+  useEffect(() => {
+    const changed = previousPath.current !== location.pathname
+    previousPath.current = location.pathname
+    if (changed && !local && location.pathname !== '/orders/new' && /^\/orders\/[^/]+$/.test(location.pathname)) void reload()
+  }, [location.pathname, local])
   useEffect(() => { window.scrollTo(0, 0) }, [location.pathname])
 
   async function save(command: Command, order?: Order, file?: File) {
