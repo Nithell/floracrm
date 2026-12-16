@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { AlertCircle, CalendarDays, Check, ChevronDown, Clock3, Flower2, Package, Truck, TriangleAlert } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { channels, dateKey, formatDay, fulfillment, money, paymentLabels, paymentStatus, statuses, taskDone, tasks, timeKey, type Order, type Workspace } from './domain'
+import { channels, dateKey, displayedStatus, displayedStatuses, formatDay, fulfillment, money, paymentLabels, paymentStatus, taskDone, tasks, timeKey, type Order, type Status, type Workspace } from './domain'
 import { OrderPhoto } from './order-photo'
 import type { ListedOrder } from './order-priority'
 import type { Repository } from './repository'
@@ -14,7 +14,10 @@ export function Empty({ title, note, children }: { title: string; note: string; 
   return <div className="empty panel"><CalendarDays size={28} /><h3>{title}</h3><p>{note}</p>{children}</div>
 }
 export function ErrorNote({ children }: { children: ReactNode }) { return <div className="notice notice-error" role="alert"><AlertCircle size={18} /><span>{children}</span></div> }
-export function StatusPill({ order }: { order: Order }) { return <span className={`tag status-${order.status}`}>{statuses[order.status]}</span> }
+export function StatusPill({ status, assembled, assemblingLabel }: { status: Status; assembled: boolean; assemblingLabel?: string }) {
+  const key = displayedStatus(status, assembled)
+  return <span className={`tag status-${key}`}>{key === 'assembling' && assemblingLabel ? assemblingLabel : displayedStatuses[key]}</span>
+}
 export function PaymentPill({ order }: { order: Order }) { const status = paymentStatus(order); return <span className={`tag payment-${status}`}>{paymentLabels[status]}</span> }
 
 export function OrderCard({ entry, workspace, repository, back, showDate = false }: { entry: ListedOrder; workspace: Workspace; repository: Repository; back: string; showDate?: boolean }) {
@@ -35,7 +38,7 @@ export function OrderCard({ entry, workspace, repository, back, showDate = false
     <div className="order-totals"><strong>{money(order.total_minor)}</strong><PaymentPill order={order} /></div>
     <div className="order-overview">
       <span className="order-time"><Method size={14} aria-hidden="true" /><span>{fulfillment[order.fulfillment_type]} · <strong>{showDate && `${formattedDate(day)}, `}{timeKey(order.scheduled_start_at, zone)}{order.scheduled_end_at && `–${endDay !== day ? `${formattedDate(endDay)}, ` : ''}${timeKey(order.scheduled_end_at, zone)}`}</strong></span></span>
-      <StatusPill order={order} />
+      <StatusPill status={order.status} assembled={taskDone(order, 'assembled')} />
       <span className="order-progress"><progress aria-label="Выполнено пунктов чек-листа" value={done} max={applicable.length} /><span>{done}/{applicable.length}</span></span>
     </div>
     {!!alerts.length && <ul className="order-alerts" aria-label="Предупреждения по заказу">{alerts.map(alert => <li key={alert.text} className={alert.urgent ? 'urgent' : undefined}><TriangleAlert size={13} aria-hidden="true" /><span>{alert.text}</span></li>)}</ul>}

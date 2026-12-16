@@ -1,11 +1,18 @@
 export const channels = { site: 'Сайт', vk: 'ВКонтакте', max: 'MAX', other: 'Другое' } as const
 export const statuses = { new: 'Новый', assembling: 'В сборке', ready: 'Готов', transit: 'В доставке', completed: 'Выполнен', cancelled: 'Отменён' } as const
+export const displayedStatuses = {
+  new: statuses.new, assembling: statuses.assembling, assembled: 'Собран',
+  ready: statuses.ready, transit: statuses.transit, completed: statuses.completed, cancelled: statuses.cancelled,
+} as const
 export const fulfillment = { delivery: 'Доставка', pickup: 'Самовывоз' } as const
 export const paymentLabels = { unpaid: 'Не оплачен', partial: 'Предоплата', paid: 'Оплачен' } as const
 export const taskLabels = { assembled: 'Букет собран', card: 'Открытка подписана', uploaded: 'Фото загружено', sent: 'Фото отправлено клиенту', courier: 'Курьер вызван', handed: 'Заказ передан курьеру или покупателю' } as const
 
 export type Channel = keyof typeof channels
 export type Status = keyof typeof statuses
+export function displayedStatus(status: Status, assembled: boolean): keyof typeof displayedStatuses {
+  return status === 'assembling' && assembled ? 'assembled' : status
+}
 export type Task = keyof typeof taskLabels
 export type ManualTask = Exclude<Task, 'uploaded' | 'handed'>
 export interface Workspace { id: string; name: string; kind: 'demo' | 'work'; timezone: string; pickup_address: string; role: 'owner' | 'manager' | 'florist' }

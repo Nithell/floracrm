@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, ListFilter, Plus, Search, X } from 'lucide-react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
-import { calendarStart, channels, dateKey, dateObject, formatDay, fulfillment, paymentLabels, paymentStatus, plusDays, statuses, type Order, type Workspace } from './domain'
+import { calendarStart, channels, dateKey, dateObject, displayedStatus, displayedStatuses, formatDay, fulfillment, paymentLabels, paymentStatus, plusDays, taskDone, type Order, type Workspace } from './domain'
 import { groupAgenda, groupOrderDates, listOrder, priorityFilters, priorityGroups, priorityLabels, type ListedOrder, type OrderPriority, type PriorityFilter } from './order-priority'
 import type { Repository } from './repository'
 import { Empty, OrderCard, PageHeader } from './ui'
@@ -145,7 +145,7 @@ export function Orders({ orders, workspace, now, repository, search, setSearch }
   const entries = orders.filter(o => {
     const date = dateKey(o.scheduled_start_at, workspace.timezone)
     return (!q || [String(o.number), o.customer_name, o.recipient_name, o.bouquet_description].some(v => v.toLocaleLowerCase('ru').includes(q)) || Boolean(digits && [o.customer_phone, o.recipient_phone].some(v => v.replace(/\D/g, '').includes(digits))))
-      && (!field('channel') || o.channel === field('channel')) && (!field('status') || o.status === field('status'))
+      && (!field('channel') || o.channel === field('channel')) && (!field('status') || displayedStatus(o.status, taskDone(o, 'assembled')) === field('status'))
       && (!field('payment') || paymentStatus(o) === field('payment')) && (!field('method') || o.fulfillment_type === field('method'))
       && (!field('from') || date >= field('from')) && (!field('to') || date <= field('to'))
   }).map(order => listOrder(order, now, workspace.timezone))
@@ -157,7 +157,7 @@ export function Orders({ orders, workspace, now, repository, search, setSearch }
   const options = (name: string, title: string, items: Record<string, string>) => <label className="field"><span>{title}</span><select value={field(name)} onChange={e => set(name, e.target.value)}><option value="">Все</option>{Object.entries(items).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
   return <div className="orders-page"><PageHeader title="Заказы"><Link to="/orders/new" state={{ back }} className="button primary"><Plus size={19} />Новый заказ</Link></PageHeader>
     <div className="panel search-panel"><div className="search-line"><label className="search-field"><Search size={19} /><input type="search" aria-label="Поиск заказов" placeholder="Поиск заказов" value={search} onChange={e => setSearch(e.target.value)} /></label><button className="button secondary" aria-expanded={filters} onClick={() => setFilters(!filters)}><ListFilter size={18} />Фильтры</button></div>
-      {filters && <div className="filter-grid">{options('channel', 'Канал', channels)}{options('status', 'Статус', statuses)}{options('payment', 'Оплата', paymentLabels)}{options('method', 'Получение', fulfillment)}<label className="field"><span>С даты</span><input type="date" value={field('from')} onChange={e => set('from', e.target.value)} /></label><label className="field"><span>По дату</span><input type="date" value={field('to')} onChange={e => set('to', e.target.value)} /></label></div>}
+      {filters && <div className="filter-grid">{options('channel', 'Канал', channels)}{options('status', 'Статус', displayedStatuses)}{options('payment', 'Оплата', paymentLabels)}{options('method', 'Получение', fulfillment)}<label className="field"><span>С даты</span><input type="date" value={field('from')} onChange={e => set('from', e.target.value)} /></label><label className="field"><span>По дату</span><input type="date" value={field('to')} onChange={e => set('to', e.target.value)} /></label></div>}
     </div>
     <QuickFilters value={activeFilter} entries={entries} onChange={value => set('priority', value === 'all' ? '' : value)} />
     {isFiltered && <div className="result-line"><span>Найдено: {visible.length}</span><button className="text-button" onClick={() => { setSearch(''); setParams({}, { replace: true }) }}>Сбросить фильтры</button></div>}

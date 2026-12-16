@@ -57,7 +57,7 @@ function Detail({ order, workspace, now, repository, save, reload }: Omit<Detail
       {!terminal(order) && <Link className="button secondary" to={`/orders/${order.id}/edit`} state={{ back }}><Pencil size={17} />Изменить</Link>}
     </div></PageHeader>
     <div className="detail-layout">
-      <Section title={order.bouquet_description}><div className="detail-tags"><StatusPill order={order} /><PaymentPill order={order} /></div>
+      <Section title={order.bouquet_description}><div className="detail-tags"><StatusPill status={order.status} assembled={taskDone(order, 'assembled')} /><PaymentPill order={order} /></div>
         <div className="detail-info"><p><Clock3 size={18} /><span>{formatDay(dateKey(order.scheduled_start_at, workspace.timezone), { day: 'numeric', month: 'long', weekday: 'long' })} · {timeKey(order.scheduled_start_at, workspace.timezone)}{order.scheduled_end_at && ` – ${dateKey(order.scheduled_end_at, workspace.timezone) !== dateKey(order.scheduled_start_at, workspace.timezone) ? `${formatDay(dateKey(order.scheduled_end_at, workspace.timezone), { day: 'numeric', month: 'long' })} ` : ''}${timeKey(order.scheduled_end_at, workspace.timezone)}`}</span></p><p><MapPin size={18} /><span>{fulfillment[order.fulfillment_type]} · {method ? order.delivery_address : workspace.pickup_address}</span></p></div>
         {warnings(order, now).map(alert => <AlertLine key={alert.text} urgent={alert.urgent}>{alert.text}</AlertLine>)}
         {order.cancel_reason && <p className="muted">Причина отмены: {order.cancel_reason}</p>}

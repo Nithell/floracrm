@@ -37,6 +37,7 @@ export interface TelegramIntegration {
 }
 export interface Repository {
   read(): Promise<Snapshot>
+  readOrder?(orderId: string): Promise<Order | null>
   write(request: Request, file?: File): Promise<string>
   photo(key: string): Promise<Blob>
   telegram?: TelegramIntegration
@@ -105,6 +106,11 @@ export function cloudRepository(workspace: Workspace, userId: string): Repositor
     async read() {
       const [orders, events] = await Promise.all([rows<Order>('orders', '*'), rows<OrderEvent>('order_events', 'order_id,type,occurred_at,payload')])
       return { orders, events }
+    },
+    async readOrder(orderId) {
+      const { data, error } = await client.from('orders').select('*').eq('workspace_id', workspace.id).eq('id', orderId).maybeSingle()
+      if (error) throw error
+      return data as Order | null
     },
     async write(request, file) {
       const command = request.command

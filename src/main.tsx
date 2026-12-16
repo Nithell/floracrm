@@ -87,6 +87,9 @@ function WorkspaceApp({ workspace, workspaces, repository, local = false, choose
   const pending = useRef<{ fingerprint: string; request: Request; promise?: Promise<string> } | undefined>(undefined)
   const location = useLocation()
   const previousPath = useRef(location.pathname)
+  const detailOrderId = /^\/orders\/([a-f0-9-]{36})$/i.exec(location.pathname)?.[1]
+  const viewedOrder = snapshot?.orders.find(order => order.id === detailOrderId)
+  const awaitingAssembly = Boolean(viewedOrder && (viewedOrder.status === 'new' || viewedOrder.status === 'assembling') && !viewedOrder.checklist.assembled)
 
   async function reload() {
     const revision = ++counter.current
@@ -119,6 +122,28 @@ function WorkspaceApp({ workspace, workspaces, repository, local = false, choose
     previousPath.current = location.pathname
     if (changed && !local && location.pathname !== '/orders/new' && /^\/orders\/[^/]+$/.test(location.pathname)) void reload()
   }, [location.pathname, local])
+  useEffect(() => {
+    if (!detailOrderId || !awaitingAssembly || !online || !repository.readOrder) return
+    const readOrder = repository.readOrder
+    let active = true
+    let fetching = false
+    const timer = window.setInterval(async () => {
+      if (fetching || document.visibilityState !== 'visible') return
+      fetching = true
+      const revision = counter.current
+      try {
+        const fresh = await readOrder(detailOrderId)
+        if (!active || !fresh || counter.current !== revision) return
+        setSnapshot(current => {
+          if (!current?.orders.some(order => order.id === fresh.id && order.version < fresh.version)) return current
+          return { ...current, orders: current.orders.map(order => order.id === fresh.id ? fresh : order) }
+        })
+      } catch {
+        // The card stays available and will retry on the next poll.
+      } finally { fetching = false }
+    }, 5000)
+    return () => { active = false; window.clearInterval(timer) }
+  }, [awaitingAssembly, detailOrderId, online, repository])
   useEffect(() => { window.scrollTo(0, 0) }, [location.pathname])
 
   async function save(command: Command, order?: Order, file?: File) {

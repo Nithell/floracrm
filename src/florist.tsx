@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ChevronDown, LogOut, RefreshCw } from 'lucide-react'
 import { DateBar } from './calendar'
-import { dateKey, formatDay, fulfillment, statuses, timeKey, type Command, type Workspace } from './domain'
+import { dateKey, formatDay, fulfillment, timeKey, type Command, type Workspace } from './domain'
 import { OrderPhoto } from './order-photo'
 import { PhotoUpload } from './photo-upload'
 import { conflict, listFloristOrders, newId, problem, type FloristOrder, type Repository, type Request } from './repository'
-import { Empty, ErrorNote, FormField, Loading, PageHeader, Toast } from './ui'
+import { Empty, ErrorNote, FormField, Loading, PageHeader, StatusPill, Toast } from './ui'
 
 export function Florist({ workspace, workspaces, choose, repository, signOut }: {
   workspace: Workspace; workspaces: Workspace[]; choose: (id: string) => void; repository: Repository; signOut: () => Promise<void>
@@ -77,7 +77,6 @@ function FloristCard({ order, timezone, repository, open, toggle, reload, notify
   const saving = useRef(false)
   const deadline = timeKey(order.scheduled_start_at, timezone)
   const preparing = order.status === 'new' || order.status === 'assembling'
-  const preparationLabel = order.status === 'assembling' && !order.assembled ? 'Взят в работу' : statuses[order.status]
   const end = order.scheduled_end_at
   const endDate = end && dateKey(end, timezone)
   const endDay = endDate && endDate !== dateKey(order.scheduled_start_at, timezone)
@@ -111,8 +110,7 @@ function FloristCard({ order, timezone, repository, open, toggle, reload, notify
       <strong className="florist-order-name">{order.bouquet_description}</strong>
       <span className="florist-order-time">{preparing ? 'Подготовить к' : fulfillment[order.fulfillment_type]} <strong>{deadline}</strong></span>
       <span className="florist-order-status">
-        <span className={`tag status-${order.status}`}>{preparationLabel}</span>
-        {order.assembled && <span className="tag status-ready">Собран</span>}
+        <StatusPill status={order.status} assembled={order.assembled} assemblingLabel="Взят в работу" />
       </span>
     </button>
     <div id={`florist-${order.id}`} hidden={!open}>
