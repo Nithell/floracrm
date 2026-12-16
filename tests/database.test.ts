@@ -26,6 +26,7 @@ beforeAll(async () => {
   await db.exec(await readFile(new URL('../supabase/migrations/20261216000000_telegram.sql', import.meta.url), 'utf8'))
   await db.exec(await readFile(new URL('../supabase/migrations/20261216010000_florist_photos.sql', import.meta.url), 'utf8'))
   await db.exec(await readFile(new URL('../supabase/migrations/20261216020000_florist_calendar.sql', import.meta.url), 'utf8'))
+  await db.exec(await readFile(new URL('../supabase/migrations/20261216030000_telegram_on_assembly.sql', import.meta.url), 'utf8'))
   await db.query('insert into auth.users (id) values ($1),($2)', [member, other])
   await db.query("insert into public.workspaces (id,name,kind,pickup_address) values ($1,'Учебный','demo','—'),($2,'Другой','work','—')", [workspace, adjacent])
   await db.query("insert into public.workspace_members values ($1,$2,'manager'),($3,$4,'owner')", [workspace, member, adjacent, other])
@@ -116,8 +117,12 @@ it('планирует уведомление только для нужной �
       version = (await execute(command, order_id, version, randomUUID(), space)).version
     }
     await apply({ kind: 'status', status: 'assembling' })
-    await apply({ kind: 'task', task: 'assembled', done: true })
     if (courier) await apply({ kind: 'task', task: 'courier', done: true })
+    const assembled: Command = { kind: 'task', task: 'assembled', done: true }
+    const key = randomUUID()
+    const saved = await execute(assembled, order_id, version, key, space)
+    expect(await execute(assembled, order_id, version, key, space)).toEqual(saved)
+    version = saved.version
     return { order_id, version }
   }
   const ready = (order: Awaited<ReturnType<typeof prepare>>, event = randomUUID()) =>
@@ -138,6 +143,7 @@ it('планирует уведомление только для нужной �
   await ready(await prepare({ ...setupInput, fulfillment_type: 'pickup', scheduled_end_at: null, delivery_address: '' }))
   await ready(await prepare(setupInput, true))
   const delivery = await prepare()
+  expect((await db.query('select event_id from public.telegram_notifications where order_id = $1', [delivery.order_id])).rows).toHaveLength(1)
   const commandId = randomUUID()
   expect(await ready(delivery, commandId)).toEqual(await ready(delivery, commandId))
   const skip = await prepare()
@@ -258,4 +264,30 @@ it('показывает заказы выбранного дня по часо�
   expect(await start()).toEqual(started)
   await expect(execute({ kind: 'status', status: 'assembling' }, order_id, ready.version)).rejects.toMatchObject({ code: '42501' })
   expect((await day('2026-12-07')).rows).toEqual([{ status: 'ready', assembled: true }])
+})
+
+it('выбирает ближайшую доставку и пропускает снятую отметку сборки', async () => {
+  await actor(member)
+  await db.query('select public.set_telegram_enabled($1,true)', [workspace])
+  async function assemble(hour: string, end: string) {
+    const order = await execute({ kind: 'create', input: { ...input, photo_required: false, card_text: '',
+      scheduled_start_at: `2026-12-08T${hour}:00Z`, scheduled_end_at: `2026-12-08T${end}:00Z` } })
+    return execute({ kind: 'task', task: 'assembled', done: true }, order.order_id, order.version)
+  }
+  const normal = await assemble('16:00', '17:00')
+  const urgent = await assemble('12:00', '13:00')
+  const reset = await assemble('11:00', '12:00')
+  await execute({ kind: 'task', task: 'assembled', done: false }, reset.order_id, reset.version)
+  await actor('', 'service_role')
+  const { rows } = await db.query<{ job: { event_id: string; order_id: string } }>('select public.claim_telegram_notification() as job')
+  expect(rows[0].job.order_id).toBe(urgent.order_id)
+  await db.query("select public.finish_telegram_notification($1,'sent','telegram_ok',99)", [rows[0].job.event_id])
+  await actor(member)
+  const journal = await db.query('select order_id,status from public.telegram_notifications where order_id = any($1::uuid[])', [[normal.order_id, urgent.order_id, reset.order_id]])
+  expect(journal.rows).toEqual(expect.arrayContaining([
+    { order_id: normal.order_id, status: 'pending' },
+    { order_id: urgent.order_id, status: 'sent' },
+    { order_id: reset.order_id, status: 'skipped' },
+  ]))
+  await db.query('select public.set_telegram_enabled($1,false)', [workspace])
 })

@@ -25,7 +25,7 @@ export function TelegramSettings({ integration, owner }: { integration: Telegram
   }
 
   return <Section title="Telegram">
-    <p className="muted">Уведомления о готовых учебных заказах на доставку, для которых ещё не вызван курьер.</p>
+    <p className="muted">Уведомление приходит после отметки «Собран» для учебной доставки, если курьер ещё не вызван. Если до начала доставки остался час или меньше, бот выделяет её как срочную.</p>
     {owner && enabled !== undefined
       ? <button className="button secondary" type="button" aria-pressed={enabled} disabled={busy} onClick={() => void toggle()}>
         {busy ? 'Сохраняем…' : enabled ? 'Telegram включён' : 'Telegram выключен'}

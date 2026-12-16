@@ -16,17 +16,22 @@ export async function sendTelegram(
   job: TelegramJob,
   configuration: { token: string; chatId: string; appUrl: URL },
   request = fetch,
+  now = Date.now(),
 ): Promise<DeliveryResult> {
   const date = new Intl.DateTimeFormat('ru-RU', {
     timeZone: job.timezone, day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit',
   })
   const interval = date.formatRange(new Date(job.start_at), new Date(job.end_at))
+  const untilStart = Date.parse(job.start_at) - now
+  const timing = now >= Date.parse(job.end_at) ? 'Интервал доставки уже закончился.'
+    : untilStart <= 0 ? 'Интервал доставки уже начался.'
+    : untilStart <= 60 * 60_000 ? `Срочная доставка. До начала — ${Math.ceil(untilStart / 60_000)} мин.` : ''
   const orderLink = new URL(configuration.appUrl)
   orderLink.hash = `/orders/${encodeURIComponent(job.order_id)}`
   const text = [
-    `Учебный заказ № ${job.order_number} готов`, job.description,
-    `Доставка: ${interval} (${job.timezone})`, 'Пожалуйста, вызовите курьера.', orderLink.href,
-  ].join('\n')
+    timing, `Букет собран · заказ № ${job.order_number}`, job.description,
+    `Доставка: ${interval} (${job.timezone})`, 'Проверьте заказ и вызовите курьера.', orderLink.href,
+  ].filter(Boolean).join('\n')
 
   try {
     const response = await request(`https://api.telegram.org/bot${configuration.token}/sendMessage`, {
