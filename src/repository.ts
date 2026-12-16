@@ -33,7 +33,7 @@ export interface TelegramReceipt {
 export interface TelegramIntegration {
   enabled(): Promise<boolean>
   setEnabled(enabled: boolean): Promise<boolean>
-  latest(orderId: string): Promise<TelegramReceipt | null>
+  receipts(orderId: string): Promise<{ assembled: TelegramReceipt | null; courier: TelegramReceipt | null }>
 }
 export interface Repository {
   read(): Promise<Snapshot>
@@ -96,11 +96,15 @@ export function cloudRepository(workspace: Workspace, userId: string): Repositor
         if (error) throw error
         return data
       },
-      async latest(orderId) {
-        const { data, error } = await client.from('telegram_notifications').select('status,attempted_at')
-          .eq('workspace_id', workspace.id).eq('order_id', orderId).order('event_id', { ascending: false }).limit(1).maybeSingle()
-        if (error) throw error
-        return data as TelegramReceipt | null
+      async receipts(orderId) {
+        const base = () => client.from('telegram_notifications').select('status,attempted_at,order_events!inner(type)')
+          .eq('workspace_id', workspace.id).eq('order_id', orderId).order('event_id', { ascending: false }).limit(1)
+        const [assembled, courier] = await Promise.all([
+          base().neq('order_events.type', 'delivery.courier_reminder_due').maybeSingle(),
+          base().eq('order_events.type', 'delivery.courier_reminder_due').maybeSingle(),
+        ])
+        if (assembled.error || courier.error) throw assembled.error ?? courier.error
+        return { assembled: assembled.data as TelegramReceipt | null, courier: courier.data as TelegramReceipt | null }
       },
     } : undefined,
     async read() {

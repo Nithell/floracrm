@@ -28,6 +28,7 @@ beforeAll(async () => {
   await db.exec(await readFile(new URL('../supabase/migrations/20261216020000_florist_calendar.sql', import.meta.url), 'utf8'))
   await db.exec(await readFile(new URL('../supabase/migrations/20261216030000_telegram_on_assembly.sql', import.meta.url), 'utf8'))
   await db.exec(await readFile(new URL('../supabase/migrations/20261216040000_order_reference_photo.sql', import.meta.url), 'utf8'))
+  await db.exec(await readFile(new URL('../supabase/migrations/20261216050000_telegram_courier_reminders.sql', import.meta.url), 'utf8'))
   await db.query('insert into auth.users (id) values ($1),($2)', [member, other])
   await db.query("insert into public.workspaces (id,name,kind,pickup_address) values ($1,'Учебный','demo','—'),($2,'Другой','work','—')", [workspace, adjacent])
   await db.query("insert into public.workspace_members values ($1,$2,'manager'),($3,$4,'owner')", [workspace, member, adjacent, other])
@@ -334,4 +335,42 @@ it('сохраняет референс вместе с заказом и даё
   expect(await execute(edit, saved.order_id, saved.version, editId)).toEqual(edited)
   expect((await db.query('select name from storage.objects where name = $1', [key])).rows).toHaveLength(0)
   expect((await db.query('select name from storage.objects where name = $1', [nextKey])).rows).toEqual([{ name: nextKey }])
+})
+
+it('добавляет отдельное напоминание только в пределах 20 минут и не повторяет его для слота', async () => {
+  await actor(member)
+  await db.exec('begin')
+  try {
+    await db.query('select public.set_telegram_enabled($1,true)', [workspace])
+    const time = (await db.query<{ instant: Date }>("select date_trunc('milliseconds',now()) as instant")).rows[0].instant.getTime()
+    async function schedule(minutes: number, pickup = false) {
+      return execute({ kind: 'create', input: { ...input, photo_required: false, card_text: '',
+        fulfillment_type: pickup ? 'pickup' : 'delivery', delivery_address: pickup ? '' : input.delivery_address,
+        scheduled_start_at: new Date(time + minutes * 60_000).toISOString(),
+        scheduled_end_at: pickup ? null : new Date(time + (minutes + 45) * 60_000).toISOString(),
+      } })
+    }
+    const due = await schedule(20)
+    const early = await schedule(21)
+    const past = await schedule(-1)
+    const pickup = await schedule(15, true)
+    const assigned = await schedule(10)
+    await execute({ kind: 'task', task: 'courier', done: true }, assigned.order_id, assigned.version)
+    const cancelled = await schedule(12)
+    await execute({ kind: 'status', status: 'cancelled', reason: 'Учебная отмена' }, cancelled.order_id, cancelled.version)
+
+    await actor('', 'service_role')
+    const claim = () => db.query<{ job: { kind: string; event_id: string; order_id: string } | null }>('select public.claim_telegram_notification() as job')
+    const job = (await claim()).rows[0].job
+    expect(job).toMatchObject({ kind: 'courier', order_id: due.order_id })
+    await db.query("select public.finish_telegram_notification($1,'sent','telegram_ok',99)", [job?.event_id])
+    expect((await claim()).rows[0].job).toBeNull()
+
+    await actor(member)
+    const journal = await db.query('select order_id, status from public.telegram_notifications where order_id = any($1::uuid[])',
+      [[due.order_id, early.order_id, past.order_id, pickup.order_id, assigned.order_id, cancelled.order_id]])
+    expect(journal.rows).toEqual([{ order_id: due.order_id, status: 'sent' }])
+    const event = await db.query('select type from public.order_events where id = $1', [job?.event_id])
+    expect(event.rows).toEqual([{ type: 'delivery.courier_reminder_due' }])
+  } finally { await db.exec('rollback') }
 })

@@ -6,6 +6,7 @@ export interface TelegramJob {
   start_at: string
   end_at: string
   timezone: string
+  kind?: 'assembled' | 'courier'
 }
 
 export type DeliveryResult =
@@ -28,10 +29,11 @@ export async function sendTelegram(
     : untilStart <= 60 * 60_000 ? `Срочная доставка. До начала — ${Math.ceil(untilStart / 60_000)} мин.` : ''
   const orderLink = new URL(configuration.appUrl)
   orderLink.hash = `/orders/${encodeURIComponent(job.order_id)}`
-  const text = [
-    timing, `Букет собран · заказ № ${job.order_number}`, job.description,
-    `Доставка: ${interval} (${job.timezone})`, 'Проверьте заказ и вызовите курьера.', orderLink.href,
-  ].filter(Boolean).join('\n')
+  const delivery = `Доставка: ${interval} (${job.timezone})`
+  const text = job.kind === 'courier'
+    ? [`Нужно вызвать курьера · заказ № ${job.order_number}`,
+        `До начала доставки — ${Math.max(0, Math.ceil(untilStart / 60_000))} мин.`, job.description, delivery, orderLink.href].join('\n')
+    : [timing, `Букет собран · заказ № ${job.order_number}`, job.description, delivery, orderLink.href].filter(Boolean).join('\n')
 
   try {
     const response = await request(`https://api.telegram.org/bot${configuration.token}/sendMessage`, {

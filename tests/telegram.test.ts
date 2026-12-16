@@ -14,11 +14,22 @@ it('отправляет только данные учебного букета
   expect(request).toHaveBeenCalledTimes(1)
   const body = JSON.parse(String(request.mock.calls[0][1]?.body))
   expect(body.chat_id).toBe('-123')
-  for (const fragment of ['Букет собран · заказ № 105', 'Учебный букет', '15:00', '16:00', 'вызовите курьера', 'https://example.test/telegram/#/orders/test-order']) {
+  for (const fragment of ['Букет собран · заказ № 105', 'Учебный букет', '15:00', '16:00', 'https://example.test/telegram/#/orders/test-order']) {
     expect(body.text).toContain(fragment)
   }
   expect(body.text).not.toMatch(/Учебный адрес|12025550114/)
   expect(body.text).not.toContain('Срочная доставка')
+  expect(body.text).not.toContain('вызвать курьера')
+})
+
+it('посылает отдельное сообщение о вызове курьера с временем до начала доставки', async () => {
+  const request = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ ok: true, result: { message_id: 104 } }))
+  await sendTelegram({ ...job, kind: 'courier' }, configuration, request, Date.parse('2026-12-16T11:40:00Z'))
+  const body = JSON.parse(String(request.mock.calls[0][1]?.body))
+  expect(body.text).toContain('Нужно вызвать курьера · заказ № 105\nДо начала доставки — 20 мин.')
+  expect(body.text).toContain('15:00')
+  expect(body.text).toContain('16:00')
+  expect(body.text).not.toContain('Букет собран')
 })
 
 it.each([
