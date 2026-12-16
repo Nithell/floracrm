@@ -1,9 +1,10 @@
 import { createClient } from '@supabase/supabase-js'
 import { applyCommand, completion, dateKey, localInstant, plusDays, type Command, type Order, type OrderEvent, type OrderInput, type Workspace } from './domain'
 
-const url = import.meta.env.MODE === 'pages' ? undefined : import.meta.env.VITE_SUPABASE_URL?.trim()
-const key = import.meta.env.MODE === 'pages' ? undefined : import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim()
-export const cloudConfigured = Boolean(url || key || import.meta.env.MODE === 'telegram-pages')
+const localPages = ['pages', 'demo-pages'].includes(import.meta.env.MODE)
+const url = localPages ? undefined : import.meta.env.VITE_SUPABASE_URL?.trim()
+const key = localPages ? undefined : import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim()
+export const cloudConfigured = Boolean(url || key || ['classroom-pages', 'telegram-pages'].includes(import.meta.env.MODE))
 function configuredClient() {
   if (!url || !key) return null
   try { return createClient(url, key) } catch { return null }
@@ -249,6 +250,34 @@ export const demoRepository: Repository = {
     state.receipts[id] = { fingerprint, orderId: updated.id }
     return updated.id
   }),
+}
+
+export function demoOrdersForDates(orders: Order[], from: string, to: string) {
+  const isDate = (value: string) => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+    const parsed = new Date(`${value}T00:00:00Z`)
+    return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value
+  }
+  if (!isDate(from) || !isDate(to) || from > to) return []
+  return orders.filter(order => {
+    const scheduled = dateKey(order.scheduled_start_at, localWorkspace.timezone)
+    return scheduled >= from && scheduled <= to
+  })
+}
+
+export async function deleteDemoOrdersForDates(from: string, to: string, confirmedIds: string[]) {
+  const confirmed = new Set(confirmedIds)
+  return localTransaction(state => {
+    const removed = demoOrdersForDates(state.orders, from, to).filter(order => confirmed.has(order.id))
+    const ids = new Set(removed.map(order => order.id))
+    state.orders = state.orders.filter(order => !ids.has(order.id))
+    state.events = state.events.filter(event => !ids.has(event.order_id))
+    for (const order of removed) if (order.photo_key) delete state.photos[order.photo_key]
+    for (const [command, receipt] of Object.entries(state.receipts)) {
+      if (ids.has(receipt.orderId)) delete state.receipts[command]
+    }
+    return removed.length
+  })
 }
 
 export function inputOf(order: Order): OrderInput {

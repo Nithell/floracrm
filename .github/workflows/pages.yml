@@ -28,10 +28,21 @@ jobs:
           cache: npm
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6
       - run: npm ci
-      - run: npm run build -- --mode pages
+      - name: Build authenticated main site
+        if: vars.FLORA_TELEGRAM_SUPABASE_URL != '' && vars.FLORA_TELEGRAM_SUPABASE_PUBLISHABLE_KEY != ''
         env:
-          VITE_FLORA_CLASSROOM_ENABLED: ${{ vars.FLORA_TELEGRAM_SUPABASE_URL != '' && vars.FLORA_TELEGRAM_SUPABASE_PUBLISHABLE_KEY != '' && 'true' || 'false' }}
-      - name: Build authenticated Telegram classroom
+          VITE_SUPABASE_URL: ${{ vars.FLORA_TELEGRAM_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.FLORA_TELEGRAM_SUPABASE_PUBLISHABLE_KEY }}
+        run: npm run build -- --mode classroom-pages
+      - name: Build browser-only demonstration
+        if: vars.FLORA_TELEGRAM_SUPABASE_URL != '' && vars.FLORA_TELEGRAM_SUPABASE_PUBLISHABLE_KEY != ''
+        run: |
+          npm run build -- --mode demo-pages --outDir dist-demo
+          mv dist-demo dist/demo
+      - name: Build standalone demonstration when Supabase is unavailable
+        if: vars.FLORA_TELEGRAM_SUPABASE_URL == '' || vars.FLORA_TELEGRAM_SUPABASE_PUBLISHABLE_KEY == ''
+        run: npm run build -- --mode pages
+      - name: Keep existing classroom links available
         if: vars.FLORA_TELEGRAM_SUPABASE_URL != '' && vars.FLORA_TELEGRAM_SUPABASE_PUBLISHABLE_KEY != ''
         env:
           VITE_SUPABASE_URL: ${{ vars.FLORA_TELEGRAM_SUPABASE_URL }}

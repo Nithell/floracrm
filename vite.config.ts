@@ -3,7 +3,10 @@ import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 
 export default defineConfig(({ mode }) => {
-  const base = mode === 'pages' ? '/floracrm/' : mode === 'telegram-pages' ? '/floracrm/telegram/' : '/'
+  const pagesPaths: Record<string, string> = {
+    pages: '/floracrm/', 'classroom-pages': '/floracrm/', 'demo-pages': '/floracrm/demo/', 'telegram-pages': '/floracrm/telegram/',
+  }
+  const base = pagesPaths[mode] ?? '/'
   return {
     base,
     plugins: [react(), mode !== 'telegram-pages' && VitePWA({
@@ -22,7 +25,8 @@ export default defineConfig(({ mode }) => {
         navigateFallback: null,
         globIgnores: ['**/index.html'],
         runtimeCaching: [{
-          urlPattern: ({ request, url }) => request.mode === 'navigate' && !url.pathname.startsWith('/floracrm/telegram/'),
+          urlPattern: ({ request, url }) => request.mode === 'navigate' &&
+            (url.pathname.startsWith('/floracrm/demo/') ? self.registration.scope.endsWith('/demo/') : !url.pathname.startsWith('/floracrm/telegram/')),
           handler: 'NetworkOnly',
           options: { precacheFallback: { fallbackURL: `${base}offline.html` } },
         }],

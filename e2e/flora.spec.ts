@@ -78,6 +78,32 @@ test('проверяет обязательные поля, повтор сох�
   await expect(page.getByRole('link', { name: /Заказ для самовывоза/ })).toHaveCount(1)
 })
 
+test('удаляет демо-заказы за период включительно и сохраняет заказы за его пределами', async ({ page }) => {
+  for (const [description, date] of [
+    ['Первый день очистки', '2041-12-03'],
+    ['Последний день очистки', '2041-12-16'],
+    ['За пределами очистки', '2041-12-17'],
+  ]) {
+    await newOrder(page, description, 'pickup')
+    await page.getByLabel('Дата заказа').fill(date)
+    await page.getByRole('button', { name: 'Сохранить заказ' }).click()
+    await expect(page.getByRole('heading', { name: /Заказ №/ })).toBeVisible()
+  }
+  await page.getByRole('link', { name: 'Настройки', exact: true }).click()
+  const cleanup = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Удаление демо-заказов' }) })
+  await cleanup.getByLabel('С даты', { exact: true }).fill('2041-12-03')
+  await cleanup.getByLabel('По дату включительно').fill('2041-12-16')
+  page.once('dialog', dialog => void dialog.accept())
+  await cleanup.getByRole('button', { name: 'Удалить заказы (2)', exact: true }).click()
+  await expect(cleanup.getByRole('status')).toHaveText('Удалено заказов: 2.')
+  await page.reload()
+  await page.getByRole('link', { name: 'Заказы', exact: true }).click()
+  await page.getByRole('searchbox').fill('день очистки')
+  await expect(page.getByText('Заказы не найдены', { exact: true })).toBeVisible()
+  await page.getByRole('searchbox').fill('За пределами очистки')
+  await expect(page.getByText('За пределами очистки', { exact: true })).toBeVisible()
+})
+
 test('сохраняет форму и даёт повторить после сбоя записи IndexedDB', async ({ page }) => {
   await newOrder(page, 'Учебная проверка повтора', 'pickup')
   await page.evaluate(() => {
