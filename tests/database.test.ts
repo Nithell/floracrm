@@ -24,6 +24,7 @@ beforeAll(async () => {
     grant select,insert on storage.objects to authenticated;`)
   await db.exec(await readFile(migrationUrl, 'utf8'))
   await db.exec(await readFile(new URL('../supabase/migrations/20261216000000_telegram.sql', import.meta.url), 'utf8'))
+  await db.exec(await readFile(new URL('../supabase/migrations/20261216010000_florist_photos.sql', import.meta.url), 'utf8'))
   await db.query('insert into auth.users (id) values ($1),($2)', [member, other])
   await db.query("insert into public.workspaces (id,name,kind,pickup_address) values ($1,'Учебный','demo','—'),($2,'Другой','work','—')", [workspace, adjacent])
   await db.query("insert into public.workspace_members values ($1,$2,'manager'),($3,$4,'owner')", [workspace, member, adjacent, other])
@@ -181,4 +182,47 @@ it('планирует уведомление только для нужной �
     { status: 'unknown', result: 'interrupted', telegram_message_id: null },
     { status: 'skipped', result: 'disabled', telegram_message_id: null },
   ])
+})
+
+it('позволяет флористу загрузить фото своего заказа и оставляет скачивание менеджеру после завершения', async () => {
+  const florist = randomUUID()
+  await db.exec('reset role')
+  await db.query('insert into auth.users (id) values ($1)', [florist])
+  await db.query("insert into public.workspace_members (workspace_id,user_id,role) values ($1,$2,'florist')", [workspace, florist])
+  await actor(member)
+  const body: Command = { kind: 'create', input: { ...input, fulfillment_type: 'pickup', scheduled_end_at: null,
+    delivery_address: '', card_text: '', photo_required: false, bouquet_description: 'Фото для менеджера' } }
+  const order = await execute(body)
+  await actor(florist)
+  const { rows } = await db.query<{ id: string; version: number }>('select * from public.florist_photo_orders($1)', [workspace])
+  expect(rows.find(row => row.id === order.order_id)).toMatchObject({ version: 1 })
+  expect(JSON.stringify(rows)).not.toContain(input.customer_phone)
+  expect((await db.query('select customer_phone from public.orders')).rows).toHaveLength(0)
+  expect((await db.query('select event_id from public.telegram_notifications')).rows).toHaveLength(0)
+  expect((await db.query('select id from public.order_events')).rows).toHaveLength(0)
+  expect((await db.query('select id from public.florist_photo_orders($1)', [adjacent])).rows).toHaveLength(0)
+  await expect(execute(body)).rejects.toMatchObject({ code: '42501' })
+  await expect(execute({ kind: 'status', status: 'assembling' }, order.order_id, order.version)).rejects.toMatchObject({ code: '42501' })
+  await expect(db.query('select flora_internal.apply_order_command($1,$2,null,null,$3)', [workspace, randomUUID(), JSON.stringify(body)])).rejects.toMatchObject({ code: '42501' })
+
+  const commandId = randomUUID()
+  const path = `${workspace}/${order.order_id}/${florist}/${commandId}`
+  const insert = (name: string) => db.query("insert into storage.objects values ('bouquets',$1,'{\"size\":500,\"mimetype\":\"image/png\"}')", [name])
+  await expect(insert(`${adjacent}/${order.order_id}/${florist}/${commandId}`)).rejects.toMatchObject({ code: '42501' })
+  await expect(insert(`${workspace}/${order.order_id}/${other}/${commandId}`)).rejects.toMatchObject({ code: '42501' })
+  await insert(path)
+  const uploaded = await execute({ kind: 'photo', key: path }, order.order_id, order.version, commandId)
+  expect(await execute({ kind: 'photo', key: path }, order.order_id, order.version, commandId)).toEqual(uploaded)
+
+  await actor(member)
+  expect((await db.query('select name from storage.objects where name = $1', [path])).rows).toEqual([{ name: path }])
+  const assembling = await execute({ kind: 'status', status: 'assembling' }, order.order_id, uploaded.version)
+  const prepared = await execute({ kind: 'task', task: 'assembled', done: true }, order.order_id, assembling.version)
+  const ready = await execute({ kind: 'status', status: 'ready' }, order.order_id, prepared.version)
+  await execute({ kind: 'status', status: 'completed', confirmDebt: true }, order.order_id, ready.version)
+  expect((await db.query('select name from storage.objects where name = $1', [path])).rows).toEqual([{ name: path }])
+  await actor(florist)
+  expect((await db.query('select name from storage.objects where name = $1', [path])).rows).toHaveLength(0)
+  await actor(other)
+  expect((await db.query('select name from storage.objects where name = $1', [path])).rows).toHaveLength(0)
 })

@@ -8,7 +8,7 @@ export type Channel = keyof typeof channels
 export type Status = keyof typeof statuses
 export type Task = keyof typeof taskLabels
 export type ManualTask = Exclude<Task, 'uploaded' | 'handed'>
-export interface Workspace { id: string; name: string; kind: 'demo' | 'work'; timezone: string; pickup_address: string; role: 'owner' | 'manager' }
+export interface Workspace { id: string; name: string; kind: 'demo' | 'work'; timezone: string; pickup_address: string; role: 'owner' | 'manager' | 'florist' }
 export interface OrderInput {
   channel: Channel; bouquet_description: string; fulfillment_type: keyof typeof fulfillment;
   scheduled_start_at: string; scheduled_end_at: string | null;

@@ -48,6 +48,11 @@ test('доставка с фото, чек-листом, оплатой и по�
   await expect(page.getByText('Выполнен', { exact: true })).toBeVisible()
   await expect(page.getByText('Оплачен', { exact: true })).toBeVisible()
   await expect(page.locator('.money-balance')).toContainText(/0\s₽/)
+  const [download] = await Promise.all([
+    page.waitForEvent('download'), page.getByRole('link', { name: 'Скачать фото' }).click(),
+  ])
+  expect(download.suggestedFilename()).toMatch(/^bouquet-\d+\.png$/)
+  expect(await download.failure()).toBeNull()
   await page.getByRole('link', { name: 'Заказы', exact: true }).click()
   await page.getByRole('searchbox').fill('Учебный букет для доставки')
   const thumbnail = page.getByRole('img', { name: 'Фото букета', exact: true })

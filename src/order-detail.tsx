@@ -1,12 +1,13 @@
 import { useState } from 'react'
-import { ArrowLeft, ArrowRight, Camera, Check, Circle, Clock3, MapPin, Pencil, Phone, Upload } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Camera, Check, Circle, Clock3, MapPin, Pencil, Phone } from 'lucide-react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { actions, balance, channels, dateKey, formatDay, fulfillment, money, nextStatus, paid, parseMoney, taskDone, taskLabels, tasks, terminal, timeKey, warnings, type Command, type ManualTask, type Order, type Workspace } from './domain'
-import { conflict, newId, photoError, problem, type Repository } from './repository'
+import { conflict, problem, type Repository } from './repository'
 import { AlertLine, Empty, ErrorNote, FormField, PageHeader, PaymentPill, Section, StatusPill } from './ui'
 import type { SaveOrder } from './order-form'
 
 import { OrderPhoto } from './order-photo'
+import { PhotoUpload } from './photo-upload'
 import { TelegramOrderResult } from './telegram'
 
 type DetailProps = { orders: Order[]; workspace: Workspace; now: Date; repository: Repository; save: SaveOrder; reload: () => void }
@@ -26,15 +27,14 @@ function Detail({ order, workspace, now, repository, save, reload }: Omit<Detail
   const [reason, setReason] = useState('')
   const [prepay, setPrepay] = useState('')
   const [additional, setAdditional] = useState('')
-  const [photoFile, setPhotoFile] = useState<{ file: File; key: string }>()
   const next = nextStatus(order)
   const canUpload = order.status === 'new' || order.status === 'assembling'
   const method = order.fulfillment_type === 'delivery'
 
-  async function run(command: Command, file?: File) {
+  async function run(command: Command) {
     if (saving) return
     setSaving(true); setError('')
-    try { await save(command, order, file); setDialog(null); if (file) setPhotoFile(undefined) }
+    try { await save(command, order); setDialog(null) }
     catch (failure) { setError(problem(failure)) }
     finally { setSaving(false) }
   }
@@ -70,15 +70,13 @@ function Detail({ order, workspace, now, repository, save, reload }: Omit<Detail
       {repository.telegram && <TelegramOrderResult integration={repository.telegram} order={order} timezone={workspace.timezone} />}
       <Section title="Оплата"><dl className="money-details"><div><dt>Стоимость</dt><dd>{money(order.total_minor)}</dd></div><div><dt>Предоплата</dt><dd>{money(order.prepayment_minor)}</dd></div><div><dt>Доплаты</dt><dd>{money(order.additional_paid_minor)}</dd></div><div><dt>Получено</dt><dd>{money(paid(order))}</dd></div><div className="money-balance"><dt>Остаток к оплате</dt><dd>{money(balance(order))}</dd></div></dl>{order.status !== 'cancelled' && (order.status !== 'completed' || balance(order) > 0) && <button className="button secondary" disabled={saving} onClick={startPayment}>Учесть оплату</button>}</Section>
       <Section title="Контакты"><dl className="contact-list">{contact('Заказчик', order.customer_name, order.customer_phone)}{contact('Получатель', order.recipient_name, order.recipient_phone)}</dl></Section>
-      <Section title="Фото букета">{order.photo_key ? <OrderPhoto objectKey={order.photo_key} repository={repository} /> : <div className="photo-placeholder"><Camera size={24} />Фото ещё нет</div>}
-        {canUpload && <div className="upload-controls"><label className="button secondary upload-pick"><Upload size={17} />{order.photo_key ? 'Выбрать новое фото' : 'Выбрать фото'}<input type="file" aria-label="Выбрать фотографию" accept="image/jpeg,image/png,image/webp" disabled={saving} onChange={event => {
-          const file = event.target.files?.[0]
-          if (!file) return
-          const issue = photoError(file)
-          setError(issue ?? '')
-          setPhotoFile(issue ? undefined : { file, key: newId() })
-          event.target.value = ''
-        }} /></label>{photoFile && <><span className="small muted">{photoFile.file.name}</span><button className="button primary" disabled={saving} onClick={() => void run({ kind: 'photo', key: photoFile.key }, photoFile.file)}>Загрузить фото</button></>}</div>}
+      <Section title="Фото букета">{order.photo_key ? <OrderPhoto objectKey={order.photo_key} repository={repository} downloadNumber={order.number} /> : <div className="photo-placeholder"><Camera size={24} />Фото ещё нет</div>}
+        {canUpload && <PhotoUpload hasPhoto={Boolean(order.photo_key)} disabled={saving} reload={reload} upload={async (file, key) => {
+          setSaving(true)
+          setError('')
+          try { await save({ kind: 'photo', key }, order, file) }
+          finally { setSaving(false) }
+        }} />}
       </Section>
       <Section title="Открытка и комментарий"><dl className="contact-list"><div><dt>Текст открытки</dt><dd>{order.card_text || 'Открытка не нужна'}</dd></div><div><dt>Комментарий</dt><dd>{order.comments || '—'}</dd></div></dl></Section>
     </div>

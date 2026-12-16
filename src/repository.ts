@@ -22,6 +22,7 @@ const fileTypes = ['image/jpeg', 'image/png', 'image/webp']
 const bucket = 'bouquets'
 
 export interface Snapshot { orders: Order[]; events: OrderEvent[] }
+export type PhotoOrder = Pick<Order, 'id' | 'number' | 'bouquet_description' | 'scheduled_start_at' | 'status' | 'photo_key' | 'version'>
 export interface Request { id: string; version: number | null; orderId: string | null; command: Command }
 export interface TelegramReceipt {
   status: 'pending' | 'sending' | 'sent' | 'failed' | 'unknown' | 'skipped'
@@ -59,6 +60,13 @@ export async function listWorkspaces(userId: string): Promise<Workspace[]> {
   const { data, error } = await supabase.from('workspace_members').select('role, workspaces!inner(id,name,kind,timezone,pickup_address)').eq('user_id', userId)
   if (error) throw error
   return (data as unknown as { role: Workspace['role']; workspaces: Omit<Workspace, 'role'> }[]).map(row => ({ ...row.workspaces, role: row.role }))
+}
+
+export async function listPhotoOrders(workspaceId: string): Promise<PhotoOrder[]> {
+  if (!supabase) throw new Error('Проверьте параметры Supabase в настройках запуска.')
+  const { data, error } = await supabase.rpc('florist_photo_orders', { p_workspace: workspaceId })
+  if (error) throw error
+  return data as PhotoOrder[]
 }
 
 export function cloudRepository(workspace: Workspace, userId: string): Repository {

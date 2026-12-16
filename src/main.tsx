@@ -5,6 +5,7 @@ import { BarChart3, CalendarDays, ClipboardList, Flower2, LogOut, RefreshCw, Set
 import type { Session } from '@supabase/supabase-js'
 import { Analytics } from './analytics'
 import { Today, Orders } from './calendar'
+import { FloristPhotos } from './florist-photos'
 import type { Command, Order, Workspace } from './domain'
 import { OrderDetail } from './order-detail'
 import { OrderForm } from './order-form'
@@ -68,6 +69,7 @@ function Access({ userId, email }: { userId: string; email?: string }) {
   async function signOut() { const { error: failure } = await client.auth.signOut({ scope: 'local' }); if (failure) throw failure }
   if (error || (workspaces && !workspace)) return <AuthLayout>{error ? <ErrorNote>{error}</ErrorNote> : <Empty title="Нет доступа к рабочему пространству" note="Попросите владельца магазина добавить вашу учётную запись." />}<button className="button secondary" onClick={() => { setError(''); setAttempt(n => n + 1) }}>Обновить доступ</button><button className="button secondary" onClick={() => void signOut().catch(failure => setError(problem(failure)))}>Выйти</button></AuthLayout>
   if (!workspace || !repository || !workspaces) return <AuthLayout><Loading /></AuthLayout>
+  if (workspace.role === 'florist') return <main className="content florist-content"><FloristPhotos key={workspace.id} workspace={workspace} workspaces={workspaces} choose={setChoice} repository={repository} signOut={signOut} /></main>
   return <WorkspaceApp key={workspace.id} workspace={workspace} repository={repository} workspaces={workspaces} choose={setChoice} email={email} signOut={signOut} />
 }
 
