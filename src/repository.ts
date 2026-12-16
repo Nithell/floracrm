@@ -22,7 +22,8 @@ const fileTypes = ['image/jpeg', 'image/png', 'image/webp']
 const bucket = 'bouquets'
 
 export interface Snapshot { orders: Order[]; events: OrderEvent[] }
-export type PhotoOrder = Pick<Order, 'id' | 'number' | 'bouquet_description' | 'scheduled_start_at' | 'status' | 'photo_key' | 'version'>
+export type FloristOrder = Pick<Order, 'id' | 'number' | 'bouquet_description' | 'scheduled_start_at' | 'scheduled_end_at' |
+  'fulfillment_type' | 'card_text' | 'status' | 'photo_key' | 'version'> & { assembled: boolean }
 export interface Request { id: string; version: number | null; orderId: string | null; command: Command }
 export interface TelegramReceipt {
   status: 'pending' | 'sending' | 'sent' | 'failed' | 'unknown' | 'skipped'
@@ -62,11 +63,11 @@ export async function listWorkspaces(userId: string): Promise<Workspace[]> {
   return (data as unknown as { role: Workspace['role']; workspaces: Omit<Workspace, 'role'> }[]).map(row => ({ ...row.workspaces, role: row.role }))
 }
 
-export async function listPhotoOrders(workspaceId: string): Promise<PhotoOrder[]> {
+export async function listFloristOrders(workspaceId: string, day: string): Promise<FloristOrder[]> {
   if (!supabase) throw new Error('Проверьте параметры Supabase в настройках запуска.')
-  const { data, error } = await supabase.rpc('florist_photo_orders', { p_workspace: workspaceId })
+  const { data, error } = await supabase.rpc('florist_orders_for_day', { p_workspace: workspaceId, p_day: day })
   if (error) throw error
-  return data as PhotoOrder[]
+  return data as FloristOrder[]
 }
 
 export function cloudRepository(workspace: Workspace, userId: string): Repository {

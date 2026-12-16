@@ -178,7 +178,10 @@ export function applyCommand(current: Order, command: Command, now: string): Ord
       break
     case 'photo':
       if (o.status !== 'new' && o.status !== 'assembling') throw new Error('Фото можно изменить во время подготовки заказа')
-      if (o.photo_key !== command.key) delete o.checklist.sent
+      if (o.photo_key !== command.key) {
+        delete o.checklist.sent
+        o.checklist.assembled ??= now
+      }
       o.photo_key = command.key
       break
     case 'status':
@@ -197,6 +200,7 @@ export function applyCommand(current: Order, command: Command, now: string): Ord
       o.status = command.status
       break
   }
+  if (o.status === 'new' && o.checklist.assembled && (!current.checklist.assembled || o.photo_key !== current.photo_key)) o.status = 'assembling'
   if (command.kind === 'create' || JSON.stringify(o) !== JSON.stringify(current)) {
     o.version++
     o.updated_at = now

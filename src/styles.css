@@ -36,7 +36,16 @@ svg { flex-shrink: 0; vertical-align: middle; }
 .workspace-badge.demo { background: #f2f4ec; border-color: #e5e9db; color: #58664f; }
 .content { max-width: 1080px; margin: 0 auto; padding: 21px 14px calc(29px + var(--mobile-nav) + env(safe-area-inset-bottom)); }
 .florist-content { max-width: 720px; }
-.florist-content > section + section { margin-top: 12px; }
+.florist-content > .field { margin-bottom: 12px; }
+.florist-toolbar { display: flex; justify-content: space-between; align-items: center; margin: 8px 0 4px; }
+.florist-toolbar h2 { font-size: 15px; }
+.florist-order-summary { width: 100%; background: transparent; color: var(--text); border: 0; cursor: pointer; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 5px 8px; text-align: left; padding: 11px 12px; }
+.florist-order-summary[aria-expanded='true'] > svg { transform: rotate(180deg); }
+.florist-order-name, .florist-order-time, .florist-order-status { grid-column: 1 / -1; overflow-wrap: anywhere; }
+.florist-order-time { font-size: 13px; }
+.florist-order-status { display: flex; gap: 5px; flex-wrap: wrap; }
+.florist-order-detail { border-top: 1px solid var(--line); padding: 9px 12px 12px; overflow-wrap: anywhere; }
+.florist-card-text { white-space: pre-wrap; }
 .page-header { display: flex; justify-content: space-between; align-items: start; gap: 10px; margin-bottom: 17px; }
 .page-header h1 { font-size: clamp(22px, 5.6vw, 32px); line-height: 1.15; letter-spacing: -.65px; font-weight: 730; }
 .page-header p { color: var(--muted); font-size: 13px; margin-top: 6px; line-height: 1.4; }

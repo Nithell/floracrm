@@ -23,7 +23,7 @@ function QuickFilters({ value, entries, onChange }: { value: PriorityFilter; ent
   </div>
 }
 
-function DateBar({ selected, today, counts, choose }: { selected: string; today: string; counts: Map<string, number>; choose: (day: string) => void }) {
+export function DateBar({ selected, today, counts, choose }: { selected: string; today: string; counts?: Map<string, number>; choose: (day: string) => void }) {
   const picker = useRef<HTMLDialogElement>(null)
   const [month, setMonth] = useState(`${selected.slice(0, 7)}-01`)
   const start = calendarStart(month)
@@ -61,9 +61,9 @@ function DateBar({ selected, today, counts, choose }: { selected: string; today:
           {weekDays.map(day => <span className="weekday" key={day}>{day}</span>)}
           {Array.from({ length: 42 }, (_, index) => {
             const date = plusDays(start, index)
-            const count = counts.get(date) ?? 0
+            const count = counts?.get(date) ?? 0
             const className = `calendar-day${date === selected ? ' selected' : ''}${date.slice(0, 7) !== month.slice(0, 7) ? ' out-month' : ''}`
-            return <button key={date} type="button" className={className} aria-pressed={date === selected} aria-current={date === today ? 'date' : undefined} aria-label={`${formatDay(date, { day: 'numeric', month: 'long' })}, заказов ${count}`} onClick={() => selectDay(date)}>
+            return <button key={date} type="button" className={className} aria-pressed={date === selected} aria-current={date === today ? 'date' : undefined} aria-label={`${formatDay(date, { day: 'numeric', month: 'long' })}${counts ? `, заказов ${count}` : ''}`} onClick={() => selectDay(date)}>
               <strong>{Number(date.slice(8))}</strong>{count > 0 && <span className="day-count">{count}</span>}
             </button>
           })}
