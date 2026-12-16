@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { aggregate, applyCommand, completion, dateKey, localInstant, parseMoney, taskDone, validateOrder, warnings, type Order, type OrderEvent } from '../src/domain'
+import { aggregate, applyCommand, completion, dateKey, localInstant, parseMoney, taskDone, tasks, validateOrder, warnings, type Order, type OrderEvent } from '../src/domain'
 import { groupAgenda, groupOrderDates, listOrder, priorityGroups } from '../src/order-priority'
 
 const now = '2026-12-06T12:00:00.000Z'
@@ -8,6 +8,14 @@ const delivery: Order = { id: 'test', workspace_id: 'workspace', number: 100, ve
   card_text: 'С праздником!', comments: '', photo_required: true, total_minor: 350000, prepayment_minor: 150000, additional_paid_minor: 0, created_at: now, updated_at: now, cancel_reason: '', checklist: {}, photo_key: null }
 
 describe('Правила заказа', () => {
+  it('показывает полный чек-лист завершённой учебной доставки без файла фотографии', () => {
+    const sample: Order = { ...delivery, status: 'completed', card_text: '', photo_required: false,
+      checklist: { assembled: now, demo_photo_uploaded_at: now, sent: now, courier: now, handed: now } }
+    expect(tasks(sample)).toEqual(['assembled', 'uploaded', 'sent', 'courier', 'handed'])
+    expect(tasks(sample).every(task => taskDone(sample, task))).toBe(true)
+    expect(taskDone({ ...sample, status: 'assembling' }, 'uploaded')).toBe(false)
+    expect(taskDone({ ...sample, checklist: {} }, 'uploaded')).toBe(false)
+  })
   it('проверяет суммы, адрес и окно доставки', () => {
     expect(parseMoney('1 234,05')).toBe(123405)
     expect(parseMoney('3.141')).toBeNaN()

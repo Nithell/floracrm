@@ -25,7 +25,7 @@ export interface OrderInput {
 }
 export interface Order extends OrderInput {
   id: string; workspace_id: string; number: number; status: Status; created_at: string; updated_at: string;
-  version: number; cancel_reason: string; checklist: Partial<Record<ManualTask | 'handed', string>>; photo_key: string | null;
+  version: number; cancel_reason: string; checklist: Partial<Record<ManualTask | 'handed' | 'demo_photo_uploaded_at', string>>; photo_key: string | null;
   reference_photo_key?: string | null;
 }
 export interface Completion { fulfillment_type: OrderInput['fulfillment_type']; courier_called_at: string | null; scheduled_start_at: string; due_at: string; photo_required: boolean; photo_sent_at: string | null }
@@ -114,11 +114,14 @@ export function validateOrder(o: OrderInput): Record<string, string> {
   return errors
 }
 
+const demoPhotoRecorded = (o: Order) => o.status === 'completed' && Boolean(o.checklist.demo_photo_uploaded_at)
+
 export function tasks(o: Order): Task[] {
-  return ['assembled', ...(o.card_text ? ['card' as const] : []), ...(o.photo_required || o.photo_key ? ['uploaded' as const] : []),
-    ...(o.photo_required ? ['sent' as const] : []), ...(o.fulfillment_type === 'delivery' ? ['courier' as const] : []), 'handed']
+  const demoPhoto = demoPhotoRecorded(o)
+  return ['assembled', ...(o.card_text ? ['card' as const] : []), ...(o.photo_required || o.photo_key || demoPhoto ? ['uploaded' as const] : []),
+    ...(o.photo_required || demoPhoto ? ['sent' as const] : []), ...(o.fulfillment_type === 'delivery' ? ['courier' as const] : []), 'handed']
 }
-export const taskDone = (o: Order, t: Task) => t === 'uploaded' ? Boolean(o.photo_key) : Boolean(o.checklist[t])
+export const taskDone = (o: Order, t: Task) => t === 'uploaded' ? Boolean(o.photo_key) || demoPhotoRecorded(o) : Boolean(o.checklist[t])
 export const preparation = (o: Order) => tasks(o).filter(t => t !== 'courier' && t !== 'handed')
 
 export function warnings(o: Order, now: Date) {

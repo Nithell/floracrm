@@ -74,7 +74,7 @@ for (const [index, [day, clock, duration, type, reaction, delay]] of samples.ent
     values (${sql(id)},${sql(workspace)},${sql(channel)},'completed',${sql(bouquet)},'delivery',${sql(start)},${sql(end)},
     'Клиент',${sql(phone)},${sql(`Учебный получатель ${sampleNumber}`)},${sql(phone)},${sql(pickup)},
     '',
-    false,${price * 100},${prepayment},${price * 100 - prepayment},${json({ assembled,sent,courier,handed })},${sql(created)},${sql(delivered)})
+    false,${price * 100},${prepayment},${price * 100 - prepayment},${json({ assembled,sent,courier,handed,demo_photo_uploaded_at:photo })},${sql(created)},${sql(delivered)})
     on conflict (id) do nothing;`)
   const entries = [
     ['order.created', created, { channel }],
