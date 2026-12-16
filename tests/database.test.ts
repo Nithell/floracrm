@@ -23,6 +23,7 @@ beforeAll(async () => {
     alter table storage.objects enable row level security;
     grant select,insert on storage.objects to authenticated;`)
   await db.exec(await readFile(migrationUrl, 'utf8'))
+  await db.exec(await readFile(new URL('../supabase/migrations/20261216000000_telegram.sql', import.meta.url), 'utf8'))
   await db.query('insert into auth.users (id) values ($1),($2)', [member, other])
   await db.query("insert into public.workspaces (id,name,kind,pickup_address) values ($1,'Учебный','demo','—'),($2,'Другой','work','—')", [workspace, adjacent])
   await db.query("insert into public.workspace_members values ($1,$2,'manager'),($3,$4,'owner')", [workspace, member, adjacent, other])
@@ -102,4 +103,82 @@ it('откатывает заказ и квитанцию при сбое зап
   await actor(member)
   const result = await execute(body, null, null, commandId)
   expect(await execute(body, null, null, commandId)).toEqual(result)
+})
+
+it('планирует уведомление только для нужной доставки и сохраняет заказ при отказе Telegram', async () => {
+  const setupInput = { ...input, photo_required: false, card_text: '' }
+  async function prepare(orderInput = setupInput, courier = false, space = workspace) {
+    const { order_id } = await execute({ kind: 'create', input: orderInput }, null, null, randomUUID(), space)
+    let version = 1
+    async function apply(command: Command) {
+      version = (await execute(command, order_id, version, randomUUID(), space)).version
+    }
+    await apply({ kind: 'status', status: 'assembling' })
+    await apply({ kind: 'task', task: 'assembled', done: true })
+    if (courier) await apply({ kind: 'task', task: 'courier', done: true })
+    return { order_id, version }
+  }
+  const ready = (order: Awaited<ReturnType<typeof prepare>>, event = randomUUID()) =>
+    execute({ kind: 'status', status: 'ready' }, order.order_id, order.version, event)
+  const enable = (value: boolean, space = workspace) => db.query('select public.set_telegram_enabled($1,$2)', [space, value])
+
+  await actor(member)
+  await expect(enable(true)).rejects.toMatchObject({ code: '42501' })
+  await expect(db.query('select public.claim_telegram_notification()')).rejects.toMatchObject({ code: '42501' })
+  await ready(await prepare())
+  expect((await db.query('select event_id from public.telegram_notifications')).rows).toHaveLength(0)
+  await actor(other)
+  await expect(enable(true, adjacent)).rejects.toMatchObject({ code: '42501' })
+  await db.exec('reset role')
+  await db.query("update public.workspace_members set role = 'owner' where workspace_id = $1", [workspace])
+  await actor(member)
+  await enable(true)
+  await ready(await prepare({ ...setupInput, fulfillment_type: 'pickup', scheduled_end_at: null, delivery_address: '' }))
+  await ready(await prepare(setupInput, true))
+  const delivery = await prepare()
+  const commandId = randomUUID()
+  expect(await ready(delivery, commandId)).toEqual(await ready(delivery, commandId))
+  const skip = await prepare()
+  const skipReady = await ready(skip)
+  await execute({ kind: 'task', task: 'courier', done: true }, skip.order_id, skipReady.version)
+  expect((await db.query('select event_id from public.telegram_notifications')).rows).toHaveLength(2)
+  await actor(other)
+  expect((await db.query('select event_id from public.telegram_notifications')).rows).toHaveLength(0)
+  await actor('', 'service_role')
+  const claim = () => db.query<{ job: { event_id: string; order_id: string } | null }>('select public.claim_telegram_notification() as job')
+  const { rows: [{ job }] } = await claim()
+  expect(job?.order_id).toBe(delivery.order_id)
+  expect(job).not.toHaveProperty('customer_phone')
+  expect((await claim()).rows[0].job).toBeNull()
+  const finish = (status: string, result: string, messageId: number | null, eventId = job!.event_id) =>
+    db.query<{ saved: boolean }>('select public.finish_telegram_notification($1,$2,$3,$4) as saved', [eventId, status, result, messageId])
+  expect((await finish('failed', 'telegram_403', null)).rows[0].saved).toBe(true)
+  expect((await finish('sent', 'telegram_ok', 42)).rows[0].saved).toBe(false)
+  expect((await claim()).rows[0].job).toBeNull()
+  await actor(member)
+  expect((await db.query('select status from public.orders where id = $1', [delivery.order_id])).rows).toEqual([{ status: 'ready' }])
+  const successful = await prepare()
+  await ready(successful)
+  const interrupted = await prepare()
+  await ready(interrupted)
+  const disabled = await prepare()
+  await ready(disabled)
+  await actor('', 'service_role')
+  const successJob = (await claim()).rows[0].job!
+  expect((await finish('sent', 'telegram_ok', 42, successJob.event_id)).rows[0].saved).toBe(true)
+  const interruptedJob = (await claim()).rows[0].job!
+  await db.exec('reset role')
+  await db.query("update public.telegram_notifications set attempted_at = now() - interval '3 minutes' where event_id = $1", [interruptedJob.event_id])
+  await actor(member)
+  await enable(false)
+  await actor('', 'service_role')
+  expect((await claim()).rows[0].job).toBeNull()
+  await actor(member)
+  expect((await db.query('select status,result,telegram_message_id::integer from public.telegram_notifications order by event_id')).rows).toEqual([
+    { status: 'failed', result: 'telegram_403', telegram_message_id: null },
+    { status: 'skipped', result: 'no_longer_needed', telegram_message_id: null },
+    { status: 'sent', result: 'telegram_ok', telegram_message_id: 42 },
+    { status: 'unknown', result: 'interrupted', telegram_message_id: null },
+    { status: 'skipped', result: 'disabled', telegram_message_id: null },
+  ])
 })

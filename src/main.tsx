@@ -10,6 +10,7 @@ import { OrderDetail } from './order-detail'
 import { OrderForm } from './order-form'
 import { cloudConfigured, cloudRepository, demoRepository, listWorkspaces, localWorkspace, newId, problem, supabase, type Repository, type Request, type Snapshot } from './repository'
 import { Brand, Empty, ErrorNote, FormField, Loading, PageHeader, Section, Toast } from './ui'
+import { TelegramSettings } from './telegram'
 import './styles.css'
 
 const navigation = [
@@ -132,7 +133,7 @@ function WorkspaceApp({ workspace, workspaces, repository, local = false, choose
   }
 
   const view = { orders: snapshot?.orders ?? [], workspace, now, repository }
-  const settings = <Settings workspace={workspace} workspaces={workspaces} choose={choose} local={local} email={email} signOut={signOut} reload={reload} />
+  const settings = <Settings workspace={workspace} workspaces={workspaces} choose={choose} local={local} email={email} signOut={signOut} reload={reload} telegram={repository.telegram} />
   const nav = navigation.map(({ to, label, Icon }) => <NavLink key={to} end={to === '/'} to={to} className={({ isActive }) => isActive ? 'nav-item active' : 'nav-item'}><Icon size={21} strokeWidth={1.8} /><span>{label}</span></NavLink>)
   return <div className="app-shell"><aside className="sidebar"><Brand /><nav aria-label="Разделы">{nav}</nav><div className="sidebar-footer"><div className="store-icon"><Store size={18} /></div><div><strong>{workspace.name}</strong><small>{workspace.kind === 'demo' ? 'Учебное пространство' : 'Рабочее пространство'}</small></div></div></aside>
     <div className="main-shell"><header className="topbar"><div className="mobile-brand"><Brand /></div><div className="desktop-context"><Store size={17} />{workspace.name}</div><span className={`workspace-badge ${workspace.kind}`}><ShieldCheck size={15} />{workspace.kind === 'demo' ? 'Учебный режим' : 'Рабочий режим'}</span></header>
@@ -153,15 +154,16 @@ function EditOrder({ orders, ...props }: { orders: Order[] } & Omit<Parameters<t
   return <OrderForm key={order.id} order={order} {...props} />
 }
 
-function Settings({ workspace, workspaces, choose, local, email, signOut, reload }: { workspace: Workspace; workspaces: Workspace[]; choose?: (id: string) => void; local: boolean; email?: string; signOut?: () => Promise<void>; reload: () => void }) {
+function Settings({ workspace, workspaces, choose, local, email, signOut, reload, telegram }: { workspace: Workspace; workspaces: Workspace[]; choose?: (id: string) => void; local: boolean; email?: string; signOut?: () => Promise<void>; reload: () => void; telegram?: Repository['telegram'] }) {
   const [error, setError] = useState('')
   return <><PageHeader title="Настройки" description="Пространство, доступ и установка приложения" />
     <div className="detail-layout"><Section title="Пространство"><div className="fields">{workspaces.length > 1 ? <FormField label="Активное пространство"><select value={workspace.id} onChange={e => choose?.(e.target.value)}>{workspaces.map(item => <option key={item.id} value={item.id}>{item.name}{item.kind === 'demo' ? ' · учебное' : ''}</option>)}</select></FormField> : <p className="setting-value"><Store size={18} />{workspace.name}</p>}<dl className="contact-list"><div><dt>Часовой пояс</dt><dd>{workspace.timezone}</dd></div><div><dt>Адрес самовывоза</dt><dd>{workspace.pickup_address}</dd></div></dl><button className="button secondary" onClick={reload}><RefreshCw size={17} />Обновить данные</button></div></Section>
     <Section title="Доступ"><p className="setting-value"><ShieldCheck size={19} />{local ? 'Локальная демонстрация' : workspace.role === 'owner' ? 'Владелец' : 'Менеджер'}</p>{email && <p>{email}</p>}{local && <p className="muted">Данные синтетические и хранятся в этом браузере. Для рабочих заказов запустите приложение с Supabase и войдите в аккаунт магазина.</p>}{signOut && <button className="button secondary" onClick={() => void signOut().catch(failure => setError(problem(failure)))}><LogOut size={18} />Выйти</button>}{error && <ErrorNote>{error}</ErrorNote>}</Section>
+    {telegram && <TelegramSettings key={workspace.id} integration={telegram} owner={workspace.role === 'owner'} />}
     <Section title="На экране телефона"><p className="setting-value"><Smartphone size={19} />Открывайте FloraCRM с домашнего экрана</p><p className="muted">На Android выберите «Установить приложение» в меню Chrome. На iPhone откройте «Поделиться» в Safari и выберите «На экран Домой». Для установки откройте HTTPS-адрес.</p></Section>
     <Section title="О FloraCRM"><p className="setting-value"><Flower2 size={19} />FloraCRM · 0.1.0</p><p className="muted">Предупреждения обновляются, пока приложение открыто. Курьеров вызывают и фотографии клиентам отправляют вручную.</p></Section></div></>
 }
 
-const createRouter = import.meta.env.MODE === 'pages' ? createHashRouter : createBrowserRouter
+const createRouter = ['pages', 'telegram-pages'].includes(import.meta.env.MODE) ? createHashRouter : createBrowserRouter
 const router = createRouter([{ path: '*', element: <SessionGate /> }])
 createRoot(document.getElementById('root')!).render(<StrictMode><RouterProvider router={router} /></StrictMode>)

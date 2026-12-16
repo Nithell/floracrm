@@ -3,7 +3,7 @@ import { applyCommand, completion, dateKey, localInstant, plusDays, type Command
 
 const url = import.meta.env.MODE === 'pages' ? undefined : import.meta.env.VITE_SUPABASE_URL?.trim()
 const key = import.meta.env.MODE === 'pages' ? undefined : import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim()
-export const cloudConfigured = Boolean(url || key)
+export const cloudConfigured = Boolean(url || key || import.meta.env.MODE === 'telegram-pages')
 function configuredClient() {
   if (!url || !key) return null
   try { return createClient(url, key) } catch { return null }
@@ -23,10 +23,20 @@ const bucket = 'bouquets'
 
 export interface Snapshot { orders: Order[]; events: OrderEvent[] }
 export interface Request { id: string; version: number | null; orderId: string | null; command: Command }
+export interface TelegramReceipt {
+  status: 'pending' | 'sending' | 'sent' | 'failed' | 'unknown' | 'skipped'
+  attempted_at: string | null
+}
+export interface TelegramIntegration {
+  enabled(): Promise<boolean>
+  setEnabled(enabled: boolean): Promise<boolean>
+  latest(orderId: string): Promise<TelegramReceipt | null>
+}
 export interface Repository {
   read(): Promise<Snapshot>
   write(request: Request, file?: File): Promise<string>
   photo(key: string): Promise<Blob>
+  telegram?: TelegramIntegration
 }
 
 export function photoError(file: File) {
@@ -64,6 +74,24 @@ export function cloudRepository(workspace: Workspace, userId: string): Repositor
     }
   }
   return {
+    telegram: workspace.kind === 'demo' ? {
+      async enabled() {
+        const { data, error } = await client.from('workspaces').select('telegram_enabled').eq('id', workspace.id).single()
+        if (error) throw error
+        return data.telegram_enabled
+      },
+      async setEnabled(enabled) {
+        const { data, error } = await client.rpc('set_telegram_enabled', { p_workspace: workspace.id, p_enabled: enabled })
+        if (error) throw error
+        return data
+      },
+      async latest(orderId) {
+        const { data, error } = await client.from('telegram_notifications').select('status,attempted_at')
+          .eq('workspace_id', workspace.id).eq('order_id', orderId).order('event_id', { ascending: false }).limit(1).maybeSingle()
+        if (error) throw error
+        return data as TelegramReceipt | null
+      },
+    } : undefined,
     async read() {
       const [orders, events] = await Promise.all([rows<Order>('orders', '*'), rows<OrderEvent>('order_events', 'order_id,type,occurred_at,payload')])
       return { orders, events }

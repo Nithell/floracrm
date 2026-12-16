@@ -3,10 +3,10 @@ import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 
 export default defineConfig(({ mode }) => {
-  const base = mode === 'pages' ? '/floracrm/' : '/'
+  const base = mode === 'pages' ? '/floracrm/' : mode === 'telegram-pages' ? '/floracrm/telegram/' : '/'
   return {
     base,
-    plugins: [react(), VitePWA({
+    plugins: [react(), mode !== 'telegram-pages' && VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['icon-192.png', 'icon-512.png', 'offline.html'],
       manifest: {
@@ -22,7 +22,7 @@ export default defineConfig(({ mode }) => {
         navigateFallback: null,
         globIgnores: ['**/index.html'],
         runtimeCaching: [{
-          urlPattern: ({ request }) => request.mode === 'navigate',
+          urlPattern: ({ request, url }) => request.mode === 'navigate' && !url.pathname.startsWith('/floracrm/telegram/'),
           handler: 'NetworkOnly',
           options: { precacheFallback: { fallbackURL: `${base}offline.html` } },
         }],
