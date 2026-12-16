@@ -29,6 +29,7 @@ beforeAll(async () => {
   await db.exec(await readFile(new URL('../supabase/migrations/20261216030000_telegram_on_assembly.sql', import.meta.url), 'utf8'))
   await db.exec(await readFile(new URL('../supabase/migrations/20261216040000_order_reference_photo.sql', import.meta.url), 'utf8'))
   await db.exec(await readFile(new URL('../supabase/migrations/20261216050000_telegram_courier_reminders.sql', import.meta.url), 'utf8'))
+  await db.exec(await readFile(new URL('../supabase/migrations/20261216060000_checklist_event_results.sql', import.meta.url), 'utf8'))
   await db.query('insert into auth.users (id) values ($1),($2)', [member, other])
   await db.query("insert into public.workspaces (id,name,kind,pickup_address) values ($1,'Учебный','demo','—'),($2,'Другой','work','—')", [workspace, adjacent])
   await db.query("insert into public.workspace_members values ($1,$2,'manager'),($3,$4,'owner')", [workspace, member, adjacent, other])
@@ -280,6 +281,11 @@ it('выбирает ближайшую доставку и пропускает
   const urgent = await assemble('12:00', '13:00')
   const reset = await assemble('11:00', '12:00')
   await execute({ kind: 'task', task: 'assembled', done: false }, reset.order_id, reset.version)
+  const outcomes = await db.query("select payload -> 'results' -> 'assembled' as result from public.order_events where order_id=$1 and type='checklist.updated' order by id", [reset.order_id])
+  expect(outcomes.rows).toEqual([
+    { result: { done: true, checked_at: expect.any(String) } },
+    { result: { done: false, checked_at: null } },
+  ])
   await actor('', 'service_role')
   const { rows } = await db.query<{ job: { event_id: string; order_id: string } }>('select public.claim_telegram_notification() as job')
   expect(rows[0].job.order_id).toBe(urgent.order_id)
