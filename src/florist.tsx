@@ -119,13 +119,16 @@ function FloristCard({ order, timezone, repository, open, toggle, reload, notify
       {open && <div className="florist-order-detail">
         <p>{fulfillment[order.fulfillment_type]} · {deadline}{end && ` – ${endDay ? `${endDay} ` : ''}${timeKey(end, timezone)}`}</p>
         {order.card_text && <p className="florist-card-text"><strong>Открытка</strong><br />{order.card_text}</p>}
-        {order.photo_key && <OrderPhoto objectKey={order.photo_key} repository={repository} />}
+        {order.reference_photo_key && <><p><strong>Фото-референс от менеджера</strong></p>
+          <OrderPhoto objectKey={order.reference_photo_key} repository={repository} alt="Фото-референс букета" /></>}
         {preparing && !order.assembled && <div className="workflow">
           {order.status === 'new' && <button className="button primary" disabled={busy}
             onClick={() => apply({ kind: 'status', status: 'assembling' }, 'Заказ взят в работу')}>Взять в работу</button>}
           {order.status === 'assembling' && !order.assembled && <button className="button secondary" disabled={busy}
             onClick={() => apply({ kind: 'task', task: 'assembled', done: true }, 'Букет отмечен собранным')}>Отметить «Собран»</button>}
         </div>}
+        {(order.photo_key || preparing) && <p><strong>Фото готового букета</strong></p>}
+        {order.photo_key && <OrderPhoto objectKey={order.photo_key} repository={repository} />}
         {preparing && <PhotoUpload key={order.version} hasPhoto={Boolean(order.photo_key)} disabled={busy} reload={() => void reload()}
           upload={(file, key) => save({ kind: 'photo', key }, 'Фото сохранено. Букет собран', file, key)} />}
         {error && <ErrorNote>{error}</ErrorNote>}

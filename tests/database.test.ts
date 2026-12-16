@@ -27,6 +27,7 @@ beforeAll(async () => {
   await db.exec(await readFile(new URL('../supabase/migrations/20261216010000_florist_photos.sql', import.meta.url), 'utf8'))
   await db.exec(await readFile(new URL('../supabase/migrations/20261216020000_florist_calendar.sql', import.meta.url), 'utf8'))
   await db.exec(await readFile(new URL('../supabase/migrations/20261216030000_telegram_on_assembly.sql', import.meta.url), 'utf8'))
+  await db.exec(await readFile(new URL('../supabase/migrations/20261216040000_order_reference_photo.sql', import.meta.url), 'utf8'))
   await db.query('insert into auth.users (id) values ($1),($2)', [member, other])
   await db.query("insert into public.workspaces (id,name,kind,pickup_address) values ($1,'Учебный','demo','—'),($2,'Другой','work','—')", [workspace, adjacent])
   await db.query("insert into public.workspace_members values ($1,$2,'manager'),($3,$4,'owner')", [workspace, member, adjacent, other])
@@ -290,4 +291,47 @@ it('выбирает ближайшую доставку и пропускает
     { order_id: reset.order_id, status: 'skipped' },
   ]))
   await db.query('select public.set_telegram_enabled($1,false)', [workspace])
+})
+
+it('сохраняет референс вместе с заказом и даёт флористу прочитать только привязанный файл', async () => {
+  const florist = randomUUID()
+  await db.exec('reset role')
+  await db.query('insert into auth.users (id) values ($1)', [florist])
+  await db.query("insert into public.workspace_members (workspace_id,user_id,role) values ($1,$2,'florist')", [workspace, florist])
+  const commandId = randomUUID()
+  const key = `${workspace}/reference/${member}/${commandId}`
+  const body = { kind: 'create' as const, input: { ...input, bouquet_description: 'Букет по референсу' }, reference_key: key }
+  const insert = (path: string) => db.query("insert into storage.objects values ('bouquets',$1,'{\"size\":500,\"mimetype\":\"image/png\"}')", [path])
+  await actor(florist)
+  await expect(insert(`${workspace}/reference/${florist}/${randomUUID()}`)).rejects.toMatchObject({ code: '42501' })
+  await expect(execute(body, null, null, commandId)).rejects.toMatchObject({ code: '42501' })
+  await actor(member)
+  await expect(execute(body, null, null, commandId)).rejects.toMatchObject({ code: 'FL404' })
+  expect((await db.query("select id from public.orders where bouquet_description = 'Букет по референсу'")).rows).toHaveLength(0)
+  await insert(key)
+  expect((await db.query('select name from storage.objects where name = $1', [key])).rows).toHaveLength(0)
+  const saved = await execute(body, null, null, commandId)
+  expect(await execute(body, null, null, commandId)).toEqual(saved)
+  expect((await db.query("select status, photo_key, reference_photo_key, checklist from public.orders where id = $1", [saved.order_id])).rows)
+    .toEqual([{ status: 'new', photo_key: null, reference_photo_key: key, checklist: {} }])
+  expect((await db.query('select type from public.order_events where command_id = $1 order by type', [commandId])).rows)
+    .toEqual([{ type: 'order.created' }, { type: 'reference.attached' }])
+
+  await actor(florist)
+  expect((await db.query("select reference_photo_key from public.florist_orders_for_day($1,'2026-12-06') where id = $2", [workspace, saved.order_id])).rows)
+    .toEqual([{ reference_photo_key: key }])
+  expect((await db.query('select name from storage.objects where name = $1', [key])).rows).toEqual([{ name: key }])
+  await actor(other)
+  expect((await db.query('select name from storage.objects where name = $1', [key])).rows).toHaveLength(0)
+
+  await actor(member)
+  const editId = randomUUID()
+  const nextKey = `${workspace}/reference/${member}/${editId}`
+  await insert(nextKey)
+  const edit = { ...body, kind: 'edit' as const, reference_key: nextKey }
+  const edited = await execute(edit, saved.order_id, saved.version, editId)
+  expect(edited.version).toBe(saved.version + 1)
+  expect(await execute(edit, saved.order_id, saved.version, editId)).toEqual(edited)
+  expect((await db.query('select name from storage.objects where name = $1', [key])).rows).toHaveLength(0)
+  expect((await db.query('select name from storage.objects where name = $1', [nextKey])).rows).toEqual([{ name: nextKey }])
 })

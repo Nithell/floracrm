@@ -104,6 +104,18 @@ test('удаляет демо-заказы за период включител�
   await expect(page.getByText('За пределами очистки', { exact: true })).toBeVisible()
 })
 
+test('прикрепляет фото-референс прямо при создании заказа', async ({ page }) => {
+  await newOrder(page, 'Букет с образцом', 'pickup')
+  await page.getByLabel('Фото-референс для флориста').setInputFiles('public/icon-192.png')
+  await expect(page.getByAltText('Предпросмотр фото-референса')).toBeVisible()
+  await page.getByRole('button', { name: 'Сохранить заказ' }).click()
+  await expect(page.getByAltText('Фото-референс букета')).toBeVisible()
+  await expect(page.getByText('Фото ещё нет', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Букет собран' })).toHaveAttribute('aria-pressed', 'false')
+  await page.reload()
+  await expect(page.getByAltText('Фото-референс букета')).toBeVisible()
+})
+
 test('сохраняет форму и даёт повторить после сбоя записи IndexedDB', async ({ page }) => {
   await newOrder(page, 'Учебная проверка повтора', 'pickup')
   await page.evaluate(() => {

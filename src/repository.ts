@@ -24,7 +24,7 @@ const bucket = 'bouquets'
 
 export interface Snapshot { orders: Order[]; events: OrderEvent[] }
 export type FloristOrder = Pick<Order, 'id' | 'number' | 'bouquet_description' | 'scheduled_start_at' | 'scheduled_end_at' |
-  'fulfillment_type' | 'card_text' | 'status' | 'photo_key' | 'version'> & { assembled: boolean }
+  'fulfillment_type' | 'card_text' | 'status' | 'photo_key' | 'reference_photo_key' | 'version'> & { assembled: boolean }
 export interface Request { id: string; version: number | null; orderId: string | null; command: Command }
 export interface TelegramReceipt {
   status: 'pending' | 'sending' | 'sent' | 'failed' | 'unknown' | 'skipped'
@@ -108,12 +108,16 @@ export function cloudRepository(workspace: Workspace, userId: string): Repositor
     },
     async write(request, file) {
       const command = request.command
-      const objectKey = `${workspace.id}/${request.orderId}/${userId}/${request.id}`
+      const hasReference = (command.kind === 'create' || command.kind === 'edit') && Boolean(command.reference)
+      const objectKey = `${workspace.id}/${hasReference ? 'reference' : request.orderId}/${userId}/${request.id}`
+      const body = command.kind === 'photo' ? { ...command, key: objectKey }
+        : hasReference ? { kind: command.kind, input: command.input, reference_key: objectKey } : command
       const commit = () => client.rpc('apply_order_command', {
         p_workspace: workspace.id, p_command_id: request.id, p_order: request.orderId,
-        p_version: request.version, p_body: command.kind === 'photo' ? { ...command, key: objectKey } : command,
+        p_version: request.version, p_body: body,
       })
-      if (command.kind === 'photo' && file) {
+      if (hasReference || (command.kind === 'photo' && file)) {
+        if (!file) throw new Error('Выберите фото-референс.')
         const validation = photoError(file)
         if (validation) throw new Error(validation)
         const probe = await commit()
@@ -207,7 +211,7 @@ async function localTransaction<T>(change: (state: LocalState) => T, write = tru
 export const demoRepository: Repository = {
   read: () => localTransaction(({ orders, events }) => ({ orders, events })),
   photo: key => localTransaction(state => {
-    if (!state.orders.some(o => o.photo_key === key) || !state.photos[key]) throw new Error('Фотография недоступна.')
+    if (!state.orders.some(o => o.photo_key === key || o.reference_photo_key === key) || !state.photos[key]) throw new Error('Фотография недоступна.')
     return state.photos[key]
   }, false),
   write: (request, file) => localTransaction(state => {
@@ -226,6 +230,19 @@ export const demoRepository: Repository = {
     } else if (!order || order.version !== version) throw new Error(conflict)
     if (!order) throw new Error('Заказ не найден.')
     const updated = applyCommand(order, command, now)
+    const changed = updated.version !== order.version
+    const withReference = (command.kind === 'create' || command.kind === 'edit') && Boolean(command.reference)
+    if (withReference) {
+      if (order.status !== 'new' && order.status !== 'assembling') throw new Error('Референс можно изменить во время подготовки заказа')
+      if (!file) throw new Error('Выберите фото-референс.')
+      const error = photoError(file)
+      if (error) throw new Error(error)
+      if (order.reference_photo_key) delete state.photos[order.reference_photo_key]
+      const key = `reference/${id}`
+      state.photos[key] = file
+      updated.reference_photo_key = key
+      if (!changed) { updated.version++; updated.updated_at = now }
+    }
     if (command.kind === 'photo' && order.photo_key !== updated.photo_key) {
       if (!file) throw new Error('Выберите фотографию.')
       const error = photoError(file)
@@ -236,8 +253,9 @@ export const demoRepository: Repository = {
     const append = (type: string, payload: OrderEvent['payload'] = {}) => state.events.push({ order_id: updated.id, type, occurred_at: now, payload })
     if (updated.version !== order.version) {
       if (command.kind === 'create') append('order.created', { channel: updated.channel })
-      if (command.kind === 'edit') append('order.updated')
+      if (command.kind === 'edit' && changed) append('order.updated')
       if (command.kind === 'photo') append('photo.attached')
+      if (withReference) append('reference.attached')
       if (command.kind !== 'create' && (updated.prepayment_minor !== order.prepayment_minor || updated.additional_paid_minor !== order.additional_paid_minor)) append('payment.updated')
       if (JSON.stringify(updated.checklist) !== JSON.stringify(order.checklist)) append('checklist.updated')
       if (updated.status !== order.status) {
@@ -272,7 +290,10 @@ export async function deleteDemoOrdersForDates(from: string, to: string, confirm
     const ids = new Set(removed.map(order => order.id))
     state.orders = state.orders.filter(order => !ids.has(order.id))
     state.events = state.events.filter(event => !ids.has(event.order_id))
-    for (const order of removed) if (order.photo_key) delete state.photos[order.photo_key]
+    for (const order of removed) {
+      if (order.photo_key) delete state.photos[order.photo_key]
+      if (order.reference_photo_key) delete state.photos[order.reference_photo_key]
+    }
     for (const [command, receipt] of Object.entries(state.receipts)) {
       if (ids.has(receipt.orderId)) delete state.receipts[command]
     }

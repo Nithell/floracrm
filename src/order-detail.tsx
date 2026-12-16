@@ -73,7 +73,8 @@ function Detail({ order, workspace, now, repository, save, reload }: Omit<Detail
       {repository.telegram && <TelegramOrderResult integration={repository.telegram} order={order} timezone={workspace.timezone} />}
       <Section title="Оплата"><dl className="money-details"><div><dt>Стоимость</dt><dd>{money(order.total_minor)}</dd></div><div><dt>Предоплата</dt><dd>{money(order.prepayment_minor)}</dd></div><div><dt>Доплаты</dt><dd>{money(order.additional_paid_minor)}</dd></div><div><dt>Получено</dt><dd>{money(paid(order))}</dd></div><div className="money-balance"><dt>Остаток к оплате</dt><dd>{money(balance(order))}</dd></div></dl>{order.status !== 'cancelled' && (order.status !== 'completed' || balance(order) > 0) && <button className="button secondary" disabled={saving} onClick={startPayment}>Учесть оплату</button>}</Section>
       <Section title="Контакты"><dl className="contact-list">{contact('Заказчик', order.customer_name, order.customer_phone)}{contact('Получатель', order.recipient_name, order.recipient_phone)}</dl></Section>
-      <Section title="Фото букета">{order.photo_key ? <OrderPhoto objectKey={order.photo_key} repository={repository} downloadNumber={order.number} /> : <div className="photo-placeholder"><Camera size={24} />Фото ещё нет</div>}
+      {order.reference_photo_key && <Section title="Фото-референс"><OrderPhoto objectKey={order.reference_photo_key} repository={repository} alt="Фото-референс букета" /></Section>}
+      <Section title="Фото готового букета">{order.photo_key ? <OrderPhoto objectKey={order.photo_key} repository={repository} downloadNumber={order.number} /> : <div className="photo-placeholder"><Camera size={24} />Фото ещё нет</div>}
         {canUpload && <PhotoUpload hasPhoto={Boolean(order.photo_key)} disabled={saving} reload={reload} upload={async (file, key) => {
           setSaving(true)
           setError('')

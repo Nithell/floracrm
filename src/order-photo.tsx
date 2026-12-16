@@ -4,8 +4,8 @@ import type { Repository } from './repository'
 
 const photoExtensions: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' }
 
-export function OrderPhoto({ objectKey, repository, compact = false, downloadNumber }: {
-  objectKey: string | null; repository: Repository; compact?: boolean; downloadNumber?: number
+export function OrderPhoto({ objectKey, repository, compact = false, downloadNumber, alt = 'Фотография букета из заказа' }: {
+  objectKey: string | null; repository: Repository; compact?: boolean; downloadNumber?: number; alt?: string
 }) {
   const element = useRef<HTMLDivElement>(null)
   const [canLoad, setCanLoad] = useState(!compact)
@@ -36,7 +36,7 @@ export function OrderPhoto({ objectKey, repository, compact = false, downloadNum
 
   const src = objectKey && photo?.key === objectKey ? photo.url : undefined
   if (compact) return <div ref={element} className="order-thumbnail">{src ? <img src={src} alt="Фото букета" /> : <Flower2 size={20} aria-hidden="true" />}</div>
-  if (src) return <><img className="bouquet-photo" src={src} alt="Фотография букета из заказа" />
+  if (src) return <><img className="bouquet-photo" src={src} alt={alt} />
     {downloadNumber !== undefined && <div className="upload-controls">
       <a className="button secondary" href={src} download={`bouquet-${downloadNumber}${photo?.extension ? `.${photo.extension}` : ''}`}><Download size={17} />Скачать фото</a>
     </div>}

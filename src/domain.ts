@@ -19,10 +19,11 @@ export interface OrderInput {
 export interface Order extends OrderInput {
   id: string; workspace_id: string; number: number; status: Status; created_at: string; updated_at: string;
   version: number; cancel_reason: string; checklist: Partial<Record<ManualTask | 'handed', string>>; photo_key: string | null;
+  reference_photo_key?: string | null;
 }
 export interface Completion { fulfillment_type: OrderInput['fulfillment_type']; courier_called_at: string | null; scheduled_start_at: string; due_at: string; photo_required: boolean; photo_sent_at: string | null }
 export interface OrderEvent { order_id: string; type: string; occurred_at: string; payload: Partial<Completion> & { channel?: Channel } }
-export type Command = { kind: 'create' | 'edit'; input: OrderInput }
+export type Command = { kind: 'create' | 'edit'; input: OrderInput; reference?: string }
   | { kind: 'status'; status: Status; reason?: string; confirmDebt?: boolean }
   | { kind: 'payment'; prepayment: number; additional: number }
   | { kind: 'task'; task: ManualTask; done: boolean }
