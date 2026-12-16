@@ -1,20 +1,12 @@
 import { useState } from 'react'
 import { Banknote, CheckCircle2, CircleDollarSign, ClipboardList, CreditCard, Receipt, Truck } from 'lucide-react'
 import { aggregate, channels, dateKey, money, plusDays, type Workspace } from './domain'
-import { experimentDeliveries } from './delivery-experiment'
-import { ExperimentAnalytics } from './experiment-analytics'
 import type { Snapshot } from './repository'
 import { Explanation, FormField, PageHeader, Section } from './ui'
 
 const percent = (top: number, bottom: number) => bottom ? `${(top / bottom * 100).toLocaleString('ru-RU', { maximumFractionDigits: 1 })}%` : '—'
 
 export function Analytics({ snapshot, workspace, now }: { snapshot: Snapshot; workspace: Workspace; now: Date }) {
-  const deliveries = experimentDeliveries(snapshot.orders, snapshot.events)
-  if (deliveries.length) return <ExperimentAnalytics deliveries={deliveries} timezone={workspace.timezone} />
-  return <OrderAnalytics snapshot={snapshot} workspace={workspace} now={now} />
-}
-
-function OrderAnalytics({ snapshot, workspace, now }: { snapshot: Snapshot; workspace: Workspace; now: Date }) {
   const today = dateKey(now, workspace.timezone)
   const [from, setFrom] = useState(plusDays(today, -6))
   const [to, setTo] = useState(today)

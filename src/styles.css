@@ -216,21 +216,6 @@ button.check-item:hover { background: #f5f8f5; }
 .auth-card .fields { margin-top: 14px; }
 .load-error { margin-bottom: 14px; }
 .metric-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-block: 13px; }
-.experiment-groups, .experiment-metrics { display: grid; gap: 10px; }
-.experiment-delivery-bar { display: flex; height: 8px; overflow: hidden; border-radius: 4px; background: var(--line); margin-bottom: 12px; }
-.experiment-delivery-bar span:first-child { background: var(--green); }
-.experiment-delivery-bar span:last-child { background: #c45252; }
-.experiment-metric { padding-top: 6px; border-top: 1px solid var(--line); }
-.experiment-metric h3, .experiment-orders h3 { margin: 4px 0; font-size: 15px; }
-.experiment-metric dl, .experiment-order dl { margin: 4px 0; }
-.experiment-metric dl > div, .experiment-order dl > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 9px; padding-block: 4px; }
-.experiment-metric dd, .experiment-order dd { margin: 0; font-weight: 650; text-align: right; }
-.experiment-orders { margin-top: 12px; }
-.experiment-orders summary { cursor: pointer; font-weight: 700; }
-.experiment-orders section { margin-top: 12px; }
-.experiment-order { margin: 7px 0; padding: 8px 0 4px; border-top: 1px solid var(--line); }
-.experiment-order a, .experiment-notes a { color: var(--green); font-weight: 700; text-decoration: underline; }
-@media (min-width: 840px) { .experiment-groups { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .metric { min-width: 0; padding: 11px; display: grid; align-content: start; gap: 6px; }
 .metric-icon { display: grid; place-items: center; color: var(--green); background: #eef4ed; width: 33px; height: 33px; border-radius: 8px; }
 .metric h2 { font-size: 13px; line-height: 1.3; }

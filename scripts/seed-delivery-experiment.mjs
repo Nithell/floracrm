@@ -80,7 +80,7 @@ for (const [index, [day, clock, duration, type, reaction, delay]] of samples.ent
   statements.push(`insert into public.orders (id,workspace_id,channel,status,bouquet_description,fulfillment_type,scheduled_start_at,scheduled_end_at,
     customer_name,customer_phone,recipient_name,recipient_phone,delivery_address,comments,photo_required,total_minor,prepayment_minor,additional_paid_minor,checklist,created_at,updated_at)
     values (${sql(id)},${sql(workspace)},${sql(channel)},'completed',${sql(bouquet)},'delivery',${sql(start)},${sql(end)},
-    ${sql(`Учебный заказчик ${sampleNumber}`)},${sql(phone)},${sql(`Учебный получатель ${sampleNumber}`)},${sql(phone)},${sql(pickup)},
+    'Клиент',${sql(phone)},${sql(`Учебный получатель ${sampleNumber}`)},${sql(phone)},${sql(pickup)},
     ${sql(`Синтетический заказ · группа ${group === 'A' ? 'А' : 'Б'} · ${type === 'urgent' ? 'срочный' : 'ко времени'}`)},
     false,${price * 100},${prepayment},${price * 100 - prepayment},${json({ assembled,sent,courier,handed })},${sql(created)},${sql(delivered)})
     on conflict (id) do nothing;`)
