@@ -1,12 +1,11 @@
 import { createHash } from 'node:crypto'
 
 // Generate SQL only. Review and apply it to the designated learning project.
-const memberWorkspace = process.env.FLORA_REVIEW_WORKSPACE ?? process.argv[2]
-if (!/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(memberWorkspace ?? '')) {
+const workspace = process.env.FLORA_REVIEW_WORKSPACE ?? process.argv[2]
+if (!/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(workspace ?? '')) {
   throw new Error('Provide the existing classroom workspace UUID through FLORA_REVIEW_WORKSPACE or the first argument.')
 }
 
-const workspace = 'f3ad2026-1203-4f16-8100-000000000003'
 const names = [
   ['Розовая гортензия и кустовые розы', 2550], ['Белые розы, маттиола и хлопок', 3820],
   ['Голубая гортензия и оранжевые розы', 5090], ['Кустовые розы, эустома и хризантемы', 3410],
@@ -44,17 +43,10 @@ const statements = [
   'begin;',
   `do $guard$ begin
     if not exists (select 1 from public.workspaces w join public.workspace_members m on m.workspace_id = w.id
-      where w.id = ${sql(memberWorkspace)} and w.kind = 'demo' and m.role = 'owner') then
-      raise exception 'Source classroom workspace not found';
+      where w.id = ${sql(workspace)} and w.kind = 'demo' and m.role = 'owner') then
+      raise exception 'Target classroom workspace not found';
     end if;
   end $guard$;`,
-  `insert into public.workspaces (id,name,kind,timezone,pickup_address,telegram_enabled)
-   values (${sql(workspace)},'ДЗ №3 · Демо-эксперимент','demo','Europe/Moscow','Учебная мастерская',false)
-   on conflict (id) do nothing;`,
-  `insert into public.workspace_members (workspace_id,user_id,role)
-   select ${sql(workspace)},user_id,role from public.workspace_members
-   where workspace_id = ${sql(memberWorkspace)} and role in ('owner','manager')
-   on conflict (workspace_id,user_id) do nothing;`,
 ]
 
 for (const [index, [day, clock, duration, type, reaction, delay]] of samples.entries()) {
