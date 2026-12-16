@@ -1,3 +1,5 @@
+import type { ExperimentAssignment } from './delivery-experiment'
+
 export const channels = { site: 'Сайт', vk: 'ВКонтакте', max: 'MAX', other: 'Другое' } as const
 export const statuses = { new: 'Новый', assembling: 'В сборке', ready: 'Готов', transit: 'В доставке', completed: 'Выполнен', cancelled: 'Отменён' } as const
 export const displayedStatuses = {
@@ -29,7 +31,7 @@ export interface Order extends OrderInput {
   reference_photo_key?: string | null;
 }
 export interface Completion { fulfillment_type: OrderInput['fulfillment_type']; courier_called_at: string | null; scheduled_start_at: string; due_at: string; photo_required: boolean; photo_sent_at: string | null }
-export interface OrderEvent { order_id: string; type: string; occurred_at: string; payload: Partial<Completion> & { channel?: Channel } }
+export interface OrderEvent { order_id: string; type: string; occurred_at: string; payload: Partial<Completion> & { channel?: Channel; experiment?: ExperimentAssignment } }
 export type Command = { kind: 'create' | 'edit'; input: OrderInput; reference?: string }
   | { kind: 'status'; status: Status; reason?: string; confirmDebt?: boolean }
   | { kind: 'payment'; prepayment: number; additional: number }

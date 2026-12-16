@@ -60,7 +60,7 @@ export function problem(error: unknown) {
 
 export async function listWorkspaces(userId: string): Promise<Workspace[]> {
   if (!supabase) return []
-  const { data, error } = await supabase.from('workspace_members').select('role, workspaces!inner(id,name,kind,timezone,pickup_address)').eq('user_id', userId)
+  const { data, error } = await supabase.from('workspace_members').select('role, workspaces!inner(id,name,kind,timezone,pickup_address)').eq('user_id', userId).order('created_at')
   if (error) throw error
   return (data as unknown as { role: Workspace['role']; workspaces: Omit<Workspace, 'role'> }[]).map(row => ({ ...row.workspaces, role: row.role }))
 }

@@ -1,6 +1,6 @@
 import { StrictMode, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { createRoot } from 'react-dom/client'
-import { createBrowserRouter, createHashRouter, Navigate, NavLink, Route, RouterProvider, Routes, useLocation, useParams } from 'react-router-dom'
+import { createBrowserRouter, createHashRouter, Navigate, NavLink, Route, RouterProvider, Routes, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { BarChart3, CalendarDays, ClipboardList, Flower2, LogOut, RefreshCw, Settings as SettingsIcon, ShieldCheck, Smartphone, Store, WifiOff } from 'lucide-react'
 import type { Session } from '@supabase/supabase-js'
 import { Analytics } from './analytics'
@@ -57,6 +57,8 @@ function SessionGate() {
 function Access({ userId, email }: { userId: string; email?: string }) {
   const [workspaces, setWorkspaces] = useState<Workspace[]>()
   const [choice, setChoice] = useState('')
+  const [params, setParams] = useSearchParams()
+  const requestedWorkspace = params.get('workspace')
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
   const client = supabase!
@@ -65,13 +67,25 @@ function Access({ userId, email }: { userId: string; email?: string }) {
     listWorkspaces(userId).then(value => { if (active) { setWorkspaces(value); setError('') } }).catch(failure => { if (active) setError(problem(failure)) })
     return () => { active = false }
   }, [userId, attempt])
-  const workspace = workspaces?.find(item => item.id === choice) ?? workspaces?.[0]
+  const requested = workspaces?.find(item => item.id === requestedWorkspace)
+  const workspace = requested ?? workspaces?.find(item => item.id === choice) ?? workspaces?.[0]
+  useEffect(() => {
+    if (requested) setChoice(requested.id)
+  }, [requested])
+  function chooseWorkspace(id: string) {
+    setChoice(id)
+    if (requestedWorkspace) {
+      const next = new URLSearchParams(params)
+      next.delete('workspace')
+      setParams(next, { replace: true })
+    }
+  }
   const repository = useMemo(() => workspace ? cloudRepository(workspace, userId) : undefined, [workspace, userId])
   async function signOut() { const { error: failure } = await client.auth.signOut({ scope: 'local' }); if (failure) throw failure }
   if (error || (workspaces && !workspace)) return <AuthLayout>{error ? <ErrorNote>{error}</ErrorNote> : <Empty title="Нет доступа к рабочему пространству" note="Попросите владельца магазина добавить вашу учётную запись." />}<button className="button secondary" onClick={() => { setError(''); setAttempt(n => n + 1) }}>Обновить доступ</button><button className="button secondary" onClick={() => void signOut().catch(failure => setError(problem(failure)))}>Выйти</button></AuthLayout>
   if (!workspace || !repository || !workspaces) return <AuthLayout><Loading /></AuthLayout>
-  if (workspace.role === 'florist') return <main className="content florist-content"><Florist key={workspace.id} workspace={workspace} workspaces={workspaces} choose={setChoice} repository={repository} signOut={signOut} /></main>
-  return <WorkspaceApp key={workspace.id} workspace={workspace} repository={repository} workspaces={workspaces} choose={setChoice} email={email} signOut={signOut} />
+  if (workspace.role === 'florist') return <main className="content florist-content"><Florist key={workspace.id} workspace={workspace} workspaces={workspaces} choose={chooseWorkspace} repository={repository} signOut={signOut} /></main>
+  return <WorkspaceApp key={workspace.id} workspace={workspace} repository={repository} workspaces={workspaces} choose={chooseWorkspace} email={email} signOut={signOut} />
 }
 
 function WorkspaceApp({ workspace, workspaces, repository, local = false, choose, email, signOut }: { workspace: Workspace; workspaces: Workspace[]; repository: Repository; local?: boolean; choose?: (id: string) => void; email?: string; signOut?: () => Promise<void> }) {
