@@ -8,7 +8,6 @@ import type { SaveOrder } from './order-form'
 
 import { OrderPhoto } from './order-photo'
 import { PhotoUpload } from './photo-upload'
-import { TelegramOrderResult } from './telegram'
 
 type DetailProps = { orders: Order[]; workspace: Workspace; now: Date; repository: Repository; save: SaveOrder; reload: () => void }
 export function OrderDetail({ orders, ...props }: DetailProps) {
@@ -70,7 +69,6 @@ function Detail({ order, workspace, now, repository, save, reload }: Omit<Detail
         return locked ? <div className={`check-item ${done ? 'done' : ''}`} key={task}><Mark size={19} /><span>{taskLabels[task]}</span>{automatic && <small>{done ? 'Готово' : 'Автоматически'}</small>}</div> : <button className={`check-item ${done ? 'done' : ''}`} type="button" aria-pressed={done} disabled={saving} key={task} onClick={() => void run({ kind: 'task', task: task as ManualTask, done: !done })}><Mark size={19} /><span>{taskLabels[task]}</span></button>
       })}</div>{order.photo_required && <p className="muted small">Отметьте отправку после того, как отправите фото клиенту в его канале связи.</p>}
       <div className="workflow">{next && <button className="button primary" disabled={saving} onClick={advance}>{actions[next]}<ArrowRight size={17} /></button>}{order.status === 'ready' && <button className="button secondary" disabled={saving} onClick={() => void run({ kind: 'status', status: 'assembling' })}>Вернуть в сборку</button>}</div></Section>
-      {repository.telegram && <TelegramOrderResult integration={repository.telegram} order={order} timezone={workspace.timezone} />}
       <Section title="Оплата"><dl className="money-details"><div><dt>Стоимость</dt><dd>{money(order.total_minor)}</dd></div><div><dt>Предоплата</dt><dd>{money(order.prepayment_minor)}</dd></div><div><dt>Доплаты</dt><dd>{money(order.additional_paid_minor)}</dd></div><div><dt>Получено</dt><dd>{money(paid(order))}</dd></div><div className="money-balance"><dt>Остаток к оплате</dt><dd>{money(balance(order))}</dd></div></dl>{order.status !== 'cancelled' && (order.status !== 'completed' || balance(order) > 0) && <button className="button secondary" disabled={saving} onClick={startPayment}>Учесть оплату</button>}</Section>
       <Section title="Контакты"><dl className="contact-list">{contact('Заказчик', order.customer_name, order.customer_phone)}{contact('Получатель', order.recipient_name, order.recipient_phone)}</dl></Section>
       {order.reference_photo_key && <Section title="Фото-референс"><OrderPhoto objectKey={order.reference_photo_key} repository={repository} alt="Фото-референс букета" /></Section>}
