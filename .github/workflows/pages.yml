@@ -29,6 +29,8 @@ jobs:
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6
       - run: npm ci
       - run: npm run build -- --mode pages
+        env:
+          VITE_FLORA_CLASSROOM_ENABLED: ${{ vars.FLORA_TELEGRAM_SUPABASE_URL != '' && vars.FLORA_TELEGRAM_SUPABASE_PUBLISHABLE_KEY != '' && 'true' || 'false' }}
       - name: Build authenticated Telegram classroom
         if: vars.FLORA_TELEGRAM_SUPABASE_URL != '' && vars.FLORA_TELEGRAM_SUPABASE_PUBLISHABLE_KEY != ''
         env:

@@ -29,6 +29,12 @@ svg { flex-shrink: 0; vertical-align: middle; }
 
 .sidebar, .desktop-context { display: none; }
 .topbar { height: 66px; padding: 0 16px; background: var(--panel); border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.topbar-actions { display: flex; align-items: center; gap: 6px; }
+.topbar .topbar-sign-out { padding-inline: 8px; white-space: nowrap; }
+@media (max-width: 360px) {
+  .topbar { padding-inline: 10px; }
+  .topbar-actions .workspace-badge svg { display: none; }
+}
 .brand { display: flex; align-items: center; gap: 9px; font-size: 19px; font-weight: 750; letter-spacing: -.5px; }
 .brand span { color: var(--green); }
 .brand-icon, .store-icon { display: grid; place-items: center; background: var(--green-light); color: var(--green); width: 35px; height: 35px; border-radius: 9px; flex: 0 0 auto; }

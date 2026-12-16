@@ -80,6 +80,8 @@ function WorkspaceApp({ workspace, workspaces, repository, local = false, choose
   const [now, setNow] = useState(new Date())
   const [online, setOnline] = useState(navigator.onLine)
   const [search, setSearch] = useState('')
+  const [leaving, setLeaving] = useState(false)
+  const [signOutError, setSignOutError] = useState('')
   const counter = useRef(0)
   const pending = useRef<{ fingerprint: string; request: Request; promise?: Promise<string> } | undefined>(undefined)
   const location = useLocation()
@@ -140,12 +142,27 @@ function WorkspaceApp({ workspace, workspaces, repository, local = false, choose
     return entry.promise
   }
 
+  async function leaveWorkspace() {
+    if (!signOut || leaving) return
+    setLeaving(true)
+    setSignOutError('')
+    try { await signOut() }
+    catch { setSignOutError('Не удалось выйти из аккаунта. Повторите попытку.') }
+    finally { setLeaving(false) }
+  }
+
+  const leave = signOut ? leaveWorkspace : undefined
   const view = { orders: snapshot?.orders ?? [], workspace, now, repository }
-  const settings = <Settings workspace={workspace} workspaces={workspaces} choose={choose} local={local} email={email} signOut={signOut} reload={reload} telegram={repository.telegram} />
+  const settings = <Settings workspace={workspace} workspaces={workspaces} choose={choose} local={local} email={email} leave={leave} leaving={leaving} reload={reload} telegram={repository.telegram} />
   const nav = navigation.map(({ to, label, Icon }) => <NavLink key={to} end={to === '/'} to={to} className={({ isActive }) => isActive ? 'nav-item active' : 'nav-item'}><Icon size={21} strokeWidth={1.8} /><span>{label}</span></NavLink>)
   return <div className="app-shell"><aside className="sidebar"><Brand /><nav aria-label="Разделы">{nav}</nav><div className="sidebar-footer"><div className="store-icon"><Store size={18} /></div><div><strong>{workspace.name}</strong><small>{workspace.kind === 'demo' ? 'Учебное пространство' : 'Рабочее пространство'}</small></div></div></aside>
-    <div className="main-shell"><header className="topbar"><div className="mobile-brand"><Brand /></div><div className="desktop-context"><Store size={17} />{workspace.name}</div><span className={`workspace-badge ${workspace.kind}`}><ShieldCheck size={15} />{workspace.kind === 'demo' ? 'Учебный режим' : 'Рабочий режим'}</span></header>
+    <div className="main-shell"><header className="topbar"><div className="mobile-brand"><Brand /></div><div className="desktop-context"><Store size={17} />{workspace.name}</div>
+      <div className="topbar-actions"><span className={`workspace-badge ${workspace.kind}`}><ShieldCheck size={15} />{workspace.kind === 'demo' ? 'Учебный режим' : 'Рабочий режим'}</span>
+        {leave && <button className="button secondary topbar-sign-out" type="button" disabled={leaving} onClick={() => void leave()}><LogOut size={17} aria-hidden="true" />{leaving ? 'Выходим…' : 'Выйти'}</button>}
+      </div>
+    </header>
       <main className="content" id="main-content">
+        {signOutError && <ErrorNote>{signOutError}</ErrorNote>}
         {!online && !local && <div className="notice notice-warn" role="status"><WifiOff size={18} /><span>Нет сети. Изменения можно сохранить после восстановления подключения.</span></div>}
         {failure && <div className="load-error"><ErrorNote>{failure}</ErrorNote><button className="button secondary" onClick={() => void reload()}><RefreshCw size={17} />Повторить загрузку</button></div>}
         {snapshot ? <Routes><Route index element={<Today {...view} />} /><Route path="orders" element={<Orders {...view} search={search} setSearch={setSearch} />} /><Route path="orders/new" element={<OrderForm workspace={workspace} save={save} reload={reload} />} /><Route path="orders/:id" element={<OrderDetail {...view} save={save} reload={reload} />} /><Route path="orders/:id/edit" element={<EditOrder orders={snapshot.orders} workspace={workspace} save={save} reload={reload} />} /><Route path="analytics" element={<Analytics snapshot={snapshot} workspace={workspace} now={now} />} /><Route path="settings" element={settings} /><Route path="*" element={<Navigate to="/" replace />} /></Routes> : failure ? settings : <Loading />}
@@ -162,11 +179,19 @@ function EditOrder({ orders, ...props }: { orders: Order[] } & Omit<Parameters<t
   return <OrderForm key={order.id} order={order} {...props} />
 }
 
-function Settings({ workspace, workspaces, choose, local, email, signOut, reload, telegram }: { workspace: Workspace; workspaces: Workspace[]; choose?: (id: string) => void; local: boolean; email?: string; signOut?: () => Promise<void>; reload: () => void; telegram?: Repository['telegram'] }) {
-  const [error, setError] = useState('')
+function Settings({ workspace, workspaces, choose, local, email, leave, leaving, reload, telegram }: {
+  workspace: Workspace; workspaces: Workspace[]; choose?: (id: string) => void; local: boolean; email?: string;
+  leave?: () => Promise<void>; leaving: boolean; reload: () => void; telegram?: Repository['telegram']
+}) {
+  const classroom = import.meta.env.MODE === 'pages' && import.meta.env.VITE_FLORA_CLASSROOM_ENABLED === 'true'
   return <><PageHeader title="Настройки" description="Пространство, доступ и установка приложения" />
     <div className="detail-layout"><Section title="Пространство"><div className="fields">{workspaces.length > 1 ? <FormField label="Активное пространство"><select value={workspace.id} onChange={e => choose?.(e.target.value)}>{workspaces.map(item => <option key={item.id} value={item.id}>{item.name}{item.kind === 'demo' ? ' · учебное' : ''}</option>)}</select></FormField> : <p className="setting-value"><Store size={18} />{workspace.name}</p>}<dl className="contact-list"><div><dt>Часовой пояс</dt><dd>{workspace.timezone}</dd></div><div><dt>Адрес самовывоза</dt><dd>{workspace.pickup_address}</dd></div></dl><button className="button secondary" onClick={reload}><RefreshCw size={17} />Обновить данные</button></div></Section>
-    <Section title="Доступ"><p className="setting-value"><ShieldCheck size={19} />{local ? 'Локальная демонстрация' : workspace.role === 'owner' ? 'Владелец' : 'Менеджер'}</p>{email && <p>{email}</p>}{local && <p className="muted">Данные синтетические и хранятся в этом браузере. Для рабочих заказов запустите приложение с Supabase и войдите в аккаунт магазина.</p>}{signOut && <button className="button secondary" onClick={() => void signOut().catch(failure => setError(problem(failure)))}><LogOut size={18} />Выйти</button>}{error && <ErrorNote>{error}</ErrorNote>}</Section>
+    <Section title="Доступ"><p className="setting-value"><ShieldCheck size={19} />{local ? 'Локальная демонстрация' : workspace.role === 'owner' ? 'Владелец' : 'Менеджер'}</p>
+      {email && <p>{email}</p>}
+      {local && <p className="muted">Учебные данные хранятся в этом браузере. {classroom ? 'Для работы под своей ролью откройте учебный стенд с аккаунтами.' : 'Для рабочих заказов запустите приложение с Supabase и войдите в аккаунт магазина.'}</p>}
+      {local && classroom && <a className="button secondary" href={`${import.meta.env.BASE_URL}telegram/`}>Войти в учебный стенд</a>}
+      {leave && <button className="button secondary" type="button" disabled={leaving} onClick={() => void leave()}><LogOut size={18} aria-hidden="true" />{leaving ? 'Выходим…' : 'Выйти'}</button>}
+    </Section>
     {telegram && <TelegramSettings key={workspace.id} integration={telegram} owner={workspace.role === 'owner'} />}
     <Section title="На экране телефона"><p className="setting-value"><Smartphone size={19} />Открывайте FloraCRM с домашнего экрана</p><p className="muted">На Android выберите «Установить приложение» в меню Chrome. На iPhone откройте «Поделиться» в Safari и выберите «На экран Домой». Для установки откройте HTTPS-адрес.</p></Section>
     <Section title="О FloraCRM"><p className="setting-value"><Flower2 size={19} />FloraCRM · 0.1.0</p><p className="muted">Предупреждения обновляются, пока приложение открыто. Курьеров вызывают и фотографии клиентам отправляют вручную.</p></Section></div></>
