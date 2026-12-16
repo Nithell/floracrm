@@ -60,9 +60,11 @@ export function problem(error: unknown) {
 
 export async function listWorkspaces(userId: string): Promise<Workspace[]> {
   if (!supabase) return []
-  const { data, error } = await supabase.from('workspace_members').select('role, workspaces!inner(id,name,kind,timezone,pickup_address)').eq('user_id', userId).order('created_at')
+  const { data, error } = await supabase.from('workspace_members').select('role, workspaces!inner(id,name,kind,timezone,pickup_address,created_at)').eq('user_id', userId)
   if (error) throw error
-  return (data as unknown as { role: Workspace['role']; workspaces: Omit<Workspace, 'role'> }[]).map(row => ({ ...row.workspaces, role: row.role }))
+  const memberships = data as unknown as { role: Workspace['role']; workspaces: Omit<Workspace, 'role'> & { created_at: string } }[]
+  return memberships.sort((a, b) => Date.parse(a.workspaces.created_at) - Date.parse(b.workspaces.created_at))
+    .map(({ role, workspaces: { created_at: _createdAt, ...workspace } }) => ({ ...workspace, role }))
 }
 
 export async function listFloristOrders(workspaceId: string, day: string): Promise<FloristOrder[]> {
